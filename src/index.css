@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-950 text-slate-100 font-sans;
+  }
+}
+
+/* Notebook paper pattern for raw thinking view */
+.paper-pattern {
+  background-color: #fffdf7;
+  background-image: 
+    linear-gradient(90deg, transparent 79px, #fca5a5 79px, #fca5a5 81px, transparent 81px),
+    linear-gradient(#e2e8f0 1px, transparent 1px);
+  background-size: 100% 28px;
+}
+
+.paper-pattern-dark {
+  background-color: #1e1b18;
+  background-image: 
+    linear-gradient(90deg, transparent 69px, #f87171 69px, #f87171 71px, transparent 71px),
+    linear-gradient(#2d2823 1px, transparent 1px);
+  background-size: 100% 28px;
+}
+
+/* Custom smooth transitions */
+.transition-smooth {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
