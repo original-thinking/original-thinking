@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Navbar } from './components/Navbar';
 import { InputStudio } from './components/InputStudio';
 import { InteractiveSimulator } from './components/InteractiveSimulator';
@@ -9,16 +9,36 @@ import { GitHubSyncModal } from './components/GitHubSyncModal';
 import { samplePresets } from './data/samplePresets';
 import { PostData, DeviceMode, AuthStatus } from './types';
 import { calculateDiffMetrics } from './utils/formatters';
-import { Eye, Edit3, GitCompare, Sparkles, Brain, Share2, Send, ShieldCheck } from 'lucide-react';
+import { loadAuthorProfile, saveAuthorProfile } from './utils/profileStorage';
+import { GitHubUser, validateGitHubToken } from './services/githubStorage';
+import { Eye, Edit3, GitCompare, Send } from 'lucide-react';
 import { GithubIcon } from './components/icons/GithubIcon';
 
+function applySavedProfileToPost(post: PostData): PostData {
+  const saved = loadAuthorProfile();
+  if (!saved) return post;
+
+  return {
+    ...post,
+    authorName: saved.authorName || post.authorName,
+    authorHandle: saved.authorHandle || post.authorHandle,
+    authorTitle: saved.authorTitle || post.authorTitle,
+    authorAvatar: saved.authorAvatar || post.authorAvatar,
+  };
+}
+
 export const App: React.FC = () => {
-  const [currentPost, setCurrentPost] = useState<PostData>(samplePresets[0]);
+  const [currentPost, setCurrentPost] = useState<PostData>(() =>
+    applySavedProfileToPost(samplePresets[0])
+  );
   const [activeTab, setActiveTab] = useState<'simulator' | 'editor' | 'diff'>('simulator');
   const [deviceMode, setDeviceMode] = useState<DeviceMode>('desktop');
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isPublishOpen, setIsPublishOpen] = useState(false);
   const [isGitHubSyncOpen, setIsGitHubSyncOpen] = useState(false);
+
+  const [githubUser, setGithubUser] = useState<GitHubUser | null>(null);
+  const [isProfileSaved, setIsProfileSaved] = useState<boolean>(() => Boolean(loadAuthorProfile()));
 
   const [authStatus, setAuthStatus] = useState<AuthStatus>({
     linkedin: {
@@ -41,6 +61,54 @@ export const App: React.FC = () => {
     },
   });
 
+  // Update author bio & localStorage when GitHub user connects
+  const handleGitHubConnected = useCallback((user: GitHubUser) => {
+    setGithubUser(user);
+    const saved = loadAuthorProfile();
+
+    setCurrentPost((prev) => {
+      const nextAuthorName = saved?.hasCustomIdentity ? prev.authorName : (user.name || prev.authorName);
+      const nextAuthorHandle = saved?.hasCustomIdentity ? prev.authorHandle : `@${user.login}`;
+      const nextAuthorTitle = saved?.hasCustomIdentity ? prev.authorTitle : (user.bio || prev.authorTitle);
+      const nextAuthorAvatar = user.avatar_url || prev.authorAvatar;
+
+      saveAuthorProfile({
+        authorName: nextAuthorName,
+        authorHandle: nextAuthorHandle,
+        authorTitle: nextAuthorTitle,
+        authorAvatar: nextAuthorAvatar,
+        hasCustomIdentity: saved?.hasCustomIdentity ?? false,
+      });
+      setIsProfileSaved(true);
+
+      return {
+        ...prev,
+        authorName: nextAuthorName,
+        authorHandle: nextAuthorHandle,
+        authorTitle: nextAuthorTitle,
+        authorAvatar: nextAuthorAvatar,
+      };
+    });
+  }, []);
+
+  const handleGitHubDisconnected = useCallback(() => {
+    setGithubUser(null);
+  }, []);
+
+  // Auto-restore GitHub session on mount if PAT is stored in localStorage
+  useEffect(() => {
+    const storedToken = localStorage.getItem('ot_gh_token');
+    if (storedToken) {
+      validateGitHubToken(storedToken)
+        .then((user) => {
+          handleGitHubConnected(user);
+        })
+        .catch(() => {
+          // Token expired or invalid; user can re-enter in GitHub Sync modal
+        });
+    }
+  }, [handleGitHubConnected]);
+
   // Fetch live auth status on mount (for self-hosted mode; silently falls back on static GH Pages)
   useEffect(() => {
     fetch('/api/auth/status')
@@ -61,7 +129,38 @@ export const App: React.FC = () => {
   }, [currentPost.rawContent, currentPost.polishedContent]);
 
   const handlePostChange = (updated: Partial<PostData>) => {
-    setCurrentPost((prev) => ({ ...prev, ...updated }));
+    setCurrentPost((prev) => {
+      const next = { ...prev, ...updated };
+
+      // Persist author fullname/handle/headline/avatar to localStorage when edited
+      const authorFieldChanged =
+        updated.authorName !== undefined ||
+        updated.authorHandle !== undefined ||
+        updated.authorTitle !== undefined ||
+        updated.authorAvatar !== undefined;
+
+      if (authorFieldChanged) {
+        const textIdentityEdited =
+          updated.authorName !== undefined ||
+          updated.authorHandle !== undefined ||
+          updated.authorTitle !== undefined;
+
+        saveAuthorProfile({
+          authorName: next.authorName,
+          authorHandle: next.authorHandle,
+          authorTitle: next.authorTitle,
+          authorAvatar: next.authorAvatar,
+          hasCustomIdentity: textIdentityEdited ? true : undefined,
+        });
+        setIsProfileSaved(true);
+      }
+
+      return next;
+    });
+  };
+
+  const handleSelectPreset = (preset: PostData) => {
+    setCurrentPost(applySavedProfileToPost(preset));
   };
 
   const handleConnect = async (platform: 'linkedin' | 'x') => {
@@ -78,7 +177,7 @@ export const App: React.FC = () => {
           [platform]: { ...prev[platform], connected: true },
         }));
       }
-    } catch (err) {
+    } catch {
       // In static mode, simulate connection locally
       setAuthStatus((prev) => ({
         ...prev,
@@ -101,7 +200,7 @@ export const App: React.FC = () => {
           [platform]: { ...prev[platform], connected: false },
         }));
       }
-    } catch (err) {
+    } catch {
       setAuthStatus((prev) => ({
         ...prev,
         [platform]: { ...prev[platform], connected: false },
@@ -110,19 +209,21 @@ export const App: React.FC = () => {
   };
 
   const handleNewDraft = () => {
-    setCurrentPost({
-      id: `custom-${Date.now()}`,
-      title: 'Untitled Draft',
-      polishedContent: 'Write your polished insight here...',
-      rawContent: 'Write your raw unfiltered thought here...',
-      authorName: currentPost.authorName,
-      authorHandle: currentPost.authorHandle,
-      authorTitle: currentPost.authorTitle,
-      authorAvatar: currentPost.authorAvatar,
-      rawNoteDate: 'Just now',
-      rawNoteContext: 'Raw thought captured moments ago',
-      tags: ['#OriginalThinking', '#Authenticity'],
-    });
+    setCurrentPost((prev) =>
+      applySavedProfileToPost({
+        id: `draft-${Date.now()}`,
+        title: '',
+        polishedContent: '',
+        rawContent: '',
+        authorName: prev.authorName,
+        authorHandle: prev.authorHandle,
+        authorTitle: prev.authorTitle,
+        authorAvatar: prev.authorAvatar,
+        rawNoteDate: 'Just now',
+        rawNoteContext: '',
+        tags: ['#OriginalThinking', '#Authenticity'],
+      })
+    );
     setActiveTab('editor');
   };
 
@@ -132,7 +233,7 @@ export const App: React.FC = () => {
       {/* Top Navigation */}
       <Navbar
         currentPost={currentPost}
-        onSelectPreset={setCurrentPost}
+        onSelectPreset={handleSelectPreset}
         onOpenExport={() => setIsExportOpen(true)}
         onOpenPublish={() => setIsPublishOpen(true)}
         onOpenGitHubSync={() => setIsGitHubSyncOpen(true)}
@@ -140,6 +241,7 @@ export const App: React.FC = () => {
         onToggleDeviceMode={() => setDeviceMode(deviceMode === 'desktop' ? 'mobile' : 'desktop')}
         onNewDraft={handleNewDraft}
         authStatus={authStatus}
+        githubUser={githubUser}
       />
 
       {/* Main Workspace */}
@@ -193,8 +295,12 @@ export const App: React.FC = () => {
               className="text-xs font-medium text-slate-300 hover:text-white flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700 transition"
               title="Save or load posts from your GitHub repo"
             >
-              <GithubIcon className="w-3.5 h-3.5 text-amber-400" />
-              <span>GitHub Storage</span>
+              {githubUser ? (
+                <img src={githubUser.avatar_url} alt={githubUser.login} className="w-3.5 h-3.5 rounded-full object-cover" />
+              ) : (
+                <GithubIcon className="w-3.5 h-3.5 text-amber-400" />
+              )}
+              <span>{githubUser ? 'GitHub Sync' : 'GitHub Storage'}</span>
             </button>
 
             <button
@@ -214,7 +320,13 @@ export const App: React.FC = () => {
         )}
 
         {activeTab === 'editor' && (
-          <InputStudio post={currentPost} onChange={handlePostChange} metrics={metrics} />
+          <InputStudio
+            post={currentPost}
+            onChange={handlePostChange}
+            metrics={metrics}
+            isGitHubConnected={Boolean(githubUser)}
+            isProfileSaved={isProfileSaved}
+          />
         )}
 
         {activeTab === 'diff' && (
@@ -250,7 +362,11 @@ export const App: React.FC = () => {
         isOpen={isGitHubSyncOpen}
         onClose={() => setIsGitHubSyncOpen(false)}
         currentPost={currentPost}
+        onUpdatePost={handlePostChange}
         onLoadPost={(post) => setCurrentPost(post)}
+        githubUser={githubUser}
+        onUserConnected={handleGitHubConnected}
+        onUserDisconnected={handleGitHubDisconnected}
       />
 
     </div>

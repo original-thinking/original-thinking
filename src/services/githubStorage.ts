@@ -15,6 +15,9 @@ export interface GitHubRepo {
   private: boolean;
   html_url: string;
   default_branch: string;
+  owner: {
+    login: string;
+  };
   permissions?: {
     admin: boolean;
     push: boolean;
@@ -36,9 +39,51 @@ const GITHUB_API = 'https://api.github.com';
 function getHeaders(token: string) {
   return {
     Authorization: `Bearer ${token}`,
-    Accept: 'application/vnd.github.v3+json',
+    Accept: 'application/vnd.github+json',
     'Content-Type': 'application/json',
   };
+}
+
+function toBase64Utf8(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function fromBase64Utf8(b64: string): string {
+  const binary = atob(b64.replace(/\n/g, ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/**
+ * Converts a post title into a safe GitHub filename slug
+ */
+export function slugifyTitle(title: string): string {
+  return title
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Returns the default filename slug for a post (preferring custom title if provided)
+ */
+export function getDefaultPostSlug(post: PostData): string {
+  const trimmedTitle = post.title?.trim();
+  if (trimmedTitle && trimmedTitle !== 'Untitled Draft') {
+    const slug = slugifyTitle(trimmedTitle);
+    if (slug) return slug;
+  }
+  return slugifyTitle(post.id) || `post-${Date.now()}`;
 }
 
 /**
@@ -53,7 +98,7 @@ export async function validateGitHubToken(token: string): Promise<GitHubUser> {
     if (res.status === 401) {
       throw new Error('Invalid or expired GitHub Personal Access Token.');
     }
-    throw new Error(`GitHub API error: ${res.statusText}`);
+    throw new Error(`GitHub API error (${res.status}): ${res.statusText}`);
   }
 
   const data = await res.json();
@@ -67,7 +112,7 @@ export async function validateGitHubToken(token: string): Promise<GitHubUser> {
 }
 
 /**
- * List repositories the user has push access to
+ * List repositories the user has push access to (including private and org repos accessible by the token)
  */
 export async function listUserRepos(token: string): Promise<GitHubRepo[]> {
   const res = await fetch(`${GITHUB_API}/user/repos?per_page=100&sort=updated&type=all`, {
@@ -75,12 +120,71 @@ export async function listUserRepos(token: string): Promise<GitHubRepo[]> {
   });
 
   if (!res.ok) {
-    throw new Error(`Failed to fetch repositories: ${res.statusText}`);
+    throw new Error(`Failed to fetch repositories (${res.status}): ${res.statusText}`);
   }
 
   const repos = (await res.json()) as GitHubRepo[];
-  // Filter for repos user can push to (or owns)
   return repos.filter((r) => r.permissions?.push !== false);
+}
+
+/**
+ * Fetch a specific repository by owner/repo (useful if a fine-grained PAT is scoped to an org or repo not in first page)
+ */
+export async function getRepoInfo(token: string, owner: string, repo: string): Promise<GitHubRepo> {
+  const res = await fetch(`${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, {
+    headers: getHeaders(token),
+  });
+
+  if (!res.ok) {
+    if (res.status === 404) {
+      throw new Error(
+        `Repository "${owner}/${repo}" was not found or your PAT does not have access to it.`
+      );
+    }
+    throw new Error(`Failed to inspect repository (${res.status}): ${res.statusText}`);
+  }
+
+  return res.json();
+}
+
+/**
+ * Resolves the repository's default branch and checks whether the repository is currently empty (0 commits).
+ * Passing `branch` to PUT /contents on an empty GitHub repo returns 404 because the branch ref does not exist yet.
+ */
+async function getRepoBranchStatus(
+  token: string,
+  owner: string,
+  repo: string,
+  preferredBranch?: string
+): Promise<{ branch: string; isEmpty: boolean }> {
+  let branch = preferredBranch || 'main';
+
+  const repoRes = await fetch(`${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, {
+    headers: getHeaders(token),
+  });
+
+  if (!repoRes.ok) {
+    if (repoRes.status === 404) {
+      throw new Error(
+        `Repository "${owner}/${repo}" returned 404. Verify the repository exists and your PAT has access to it.`
+      );
+    }
+    throw new Error(`Unable to read repository "${owner}/${repo}" (${repoRes.status}).`);
+  }
+
+  const repoData = (await repoRes.json()) as GitHubRepo;
+  if (repoData.default_branch) {
+    branch = repoData.default_branch;
+  }
+
+  // Check if the default branch ref exists yet (404 / 409 means the repo is empty with 0 commits)
+  const refRes = await fetch(
+    `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/ref/heads/${encodeURIComponent(branch)}`,
+    { headers: getHeaders(token) }
+  );
+
+  const isEmpty = refRes.status === 404 || refRes.status === 409;
+  return { branch, isEmpty };
 }
 
 /**
@@ -89,7 +193,7 @@ export async function listUserRepos(token: string): Promise<GitHubRepo[]> {
 export async function createPostsRepository(
   token: string,
   repoName = 'original-thinking-posts',
-  isPrivate = false
+  isPrivate = true
 ): Promise<GitHubRepo> {
   const res = await fetch(`${GITHUB_API}/user/repos`, {
     method: 'POST',
@@ -98,12 +202,12 @@ export async function createPostsRepository(
       name: repoName,
       description: 'Dual-layer social media posts (AI-Polished & Raw Human Thinking) created with Original Thinking',
       private: isPrivate,
-      auto_init: true, // creates README.md and initial commit on main
+      auto_init: true, // creates README.md and initial commit on default branch
     }),
   });
 
   if (!res.ok) {
-    const errorData = await res.json();
+    const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.message || 'Failed to create repository');
   }
 
@@ -115,10 +219,11 @@ export async function createPostsRepository(
  */
 export function serializePostToMarkdown(post: PostData): string {
   const safeTags = (post.tags || []).map((t) => `  - "${t.replace(/"/g, '\\"')}"`).join('\n');
+  const displayTitle = post.title?.trim() || post.id;
 
   return `---
 id: "${post.id}"
-title: "${post.title.replace(/"/g, '\\"')}"
+title: "${displayTitle.replace(/"/g, '\\"')}"
 authorName: "${post.authorName.replace(/"/g, '\\"')}"
 authorHandle: "${post.authorHandle.replace(/"/g, '\\"')}"
 authorTitle: "${post.authorTitle.replace(/"/g, '\\"')}"
@@ -197,7 +302,6 @@ export function parseMarkdownToPost(markdown: string, fallbackId = 'loaded-post'
         .trim();
 
       const rawSection = bodyContent.slice(splitIndex);
-      // Remove header and meta lines
       rawContent = rawSection
         .replace('# 🧠 Version 2: Original Human Thinking', '')
         .replace(/\*\*Origin Date:\*\*.*?\n/, '')
@@ -239,51 +343,82 @@ export function parseMarkdownToPost(markdown: string, fallbackId = 'loaded-post'
 }
 
 /**
- * Save / commit a post directly to the user's GitHub repository
+ * Save / commit a post directly to the user's GitHub repository.
+ * Handles empty repositories, custom default branches, org-owned repos, and custom slugs.
  */
 export async function savePostToGitHubRepo(
   token: string,
   owner: string,
   repo: string,
   post: PostData,
-  branch = 'main'
-): Promise<{ sha: string; html_url: string; path: string }> {
-  const filePath = `posts/${post.id}.md`;
-  const markdown = serializePostToMarkdown(post);
-  // Base64 encode UTF-8 string safely for GitHub API
-  const encodedContent = btoa(unescape(encodeURIComponent(markdown)));
+  preferredBranch?: string,
+  customSlug?: string
+): Promise<{ sha: string; html_url: string; path: string; slug: string }> {
+  const slug = slugifyTitle(customSlug || '') || getDefaultPostSlug(post);
+  const filePath = `posts/${slug}.md`;
+  const encodedFilePath = `posts/${encodeURIComponent(slug)}.md`;
 
-  // 1. Check if file already exists to get its SHA (required for GitHub file updates)
+  const postToSave: PostData = {
+    ...post,
+    id: slug,
+    title: post.title?.trim() || slug,
+  };
+
+  const markdown = serializePostToMarkdown(postToSave);
+  const encodedContent = toBase64Utf8(markdown);
+
+  // Resolve real default branch & whether the repo is currently empty
+  const { branch, isEmpty } = await getRepoBranchStatus(token, owner, repo, preferredBranch);
+
+  // 1. Check if file already exists (only when repo has commits)
   let existingSha: string | undefined;
-  try {
-    const checkRes = await fetch(`${GITHUB_API}/repos/${owner}/${repo}/contents/${filePath}?ref=${branch}`, {
-      headers: getHeaders(token),
-    });
-    if (checkRes.ok) {
-      const checkData = await checkRes.json();
-      existingSha = checkData.sha;
+  if (!isEmpty) {
+    try {
+      const checkRes = await fetch(
+        `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedFilePath}?ref=${encodeURIComponent(branch)}`,
+        { headers: getHeaders(token) }
+      );
+      if (checkRes.ok) {
+        const checkData = await checkRes.json();
+        existingSha = checkData.sha;
+      }
+    } catch {
+      // File doesn't exist yet, proceed with create
     }
-  } catch (err) {
-    // File doesn't exist yet, proceed with create
   }
 
-  // 2. Commit the file to GitHub
-  const commitRes = await fetch(`${GITHUB_API}/repos/${owner}/${repo}/contents/${filePath}`, {
-    method: 'PUT',
-    headers: getHeaders(token),
-    body: JSON.stringify({
-      message: existingSha
-        ? `Update post: ${post.title} (Dual-Layer)`
-        : `Create post: ${post.title} (Dual-Layer)`,
-      content: encodedContent,
-      branch,
-      sha: existingSha, // must supply sha if updating existing file
-    }),
-  });
+  // 2. Build commit payload (omit `branch` if repo is empty so GitHub initializes default branch)
+  const commitPayload: Record<string, string> = {
+    message: existingSha
+      ? `Update post: ${postToSave.title} (Dual-Layer)`
+      : `Create post: ${postToSave.title} (Dual-Layer)`,
+    content: encodedContent,
+  };
+
+  if (!isEmpty) {
+    commitPayload.branch = branch;
+  }
+  if (existingSha) {
+    commitPayload.sha = existingSha;
+  }
+
+  const commitRes = await fetch(
+    `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedFilePath}`,
+    {
+      method: 'PUT',
+      headers: getHeaders(token),
+      body: JSON.stringify(commitPayload),
+    }
+  );
 
   if (!commitRes.ok) {
-    const errorData = await commitRes.json();
-    throw new Error(errorData.message || 'Failed to commit file to GitHub');
+    const errorData = await commitRes.json().catch(() => ({}));
+    if (commitRes.status === 404) {
+      throw new Error(
+        `404 Not Found when saving to "${owner}/${repo}". Please verify your Fine-Grained PAT has "Contents: Read and write" permission enabled for this repository (a Read-only token returns 404 on write).`
+      );
+    }
+    throw new Error(errorData.message || `Failed to commit file to GitHub (${commitRes.status})`);
   }
 
   const commitData = await commitRes.json();
@@ -291,6 +426,7 @@ export async function savePostToGitHubRepo(
     sha: commitData.content.sha,
     html_url: commitData.content.html_url,
     path: filePath,
+    slug,
   };
 }
 
@@ -301,11 +437,17 @@ export async function listPostsFromGitHubRepo(
   token: string,
   owner: string,
   repo: string,
-  branch = 'main'
+  preferredBranch?: string
 ): Promise<GitHubSavedFile[]> {
-  const res = await fetch(`${GITHUB_API}/repos/${owner}/${repo}/contents/posts?ref=${branch}`, {
-    headers: getHeaders(token),
-  });
+  const { branch, isEmpty } = await getRepoBranchStatus(token, owner, repo, preferredBranch);
+  if (isEmpty) {
+    return [];
+  }
+
+  const res = await fetch(
+    `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/posts?ref=${encodeURIComponent(branch)}`,
+    { headers: getHeaders(token) }
+  );
 
   if (res.status === 404) {
     // posts directory doesn't exist yet
@@ -339,19 +481,22 @@ export async function loadPostFromGitHubRepo(
   owner: string,
   repo: string,
   filePath: string,
-  branch = 'main'
+  preferredBranch?: string
 ): Promise<PostData> {
-  const res = await fetch(`${GITHUB_API}/repos/${owner}/${repo}/contents/${filePath}?ref=${branch}`, {
-    headers: getHeaders(token),
-  });
+  const { branch } = await getRepoBranchStatus(token, owner, repo, preferredBranch);
+  const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
+
+  const res = await fetch(
+    `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`,
+    { headers: getHeaders(token) }
+  );
 
   if (!res.ok) {
     throw new Error(`Failed to load post file: ${res.statusText}`);
   }
 
   const fileData = await res.json();
-  // Decode base64 UTF-8 safely
-  const decodedContent = decodeURIComponent(escape(atob(fileData.content.replace(/\n/g, ''))));
+  const decodedContent = fromBase64Utf8(fileData.content);
   const fallbackId = fileData.name.replace(/\.md$/, '');
 
   return parseMarkdownToPost(decodedContent, fallbackId);
@@ -366,20 +511,26 @@ export async function deletePostFromGitHubRepo(
   repo: string,
   filePath: string,
   sha: string,
-  branch = 'main'
+  preferredBranch?: string
 ): Promise<void> {
-  const res = await fetch(`${GITHUB_API}/repos/${owner}/${repo}/contents/${filePath}`, {
-    method: 'DELETE',
-    headers: getHeaders(token),
-    body: JSON.stringify({
-      message: `Delete post: ${filePath}`,
-      sha,
-      branch,
-    }),
-  });
+  const { branch } = await getRepoBranchStatus(token, owner, repo, preferredBranch);
+  const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
+
+  const res = await fetch(
+    `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`,
+    {
+      method: 'DELETE',
+      headers: getHeaders(token),
+      body: JSON.stringify({
+        message: `Delete post: ${filePath}`,
+        sha,
+        branch,
+      }),
+    }
+  );
 
   if (!res.ok) {
-    const errorData = await res.json();
+    const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.message || 'Failed to delete post file');
   }
 }

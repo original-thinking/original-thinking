@@ -439,9 +439,12 @@ export const InteractiveSimulator: React.FC<InteractiveSimulatorProps> = ({ post
                 <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
                   <div className="flex items-center gap-3">
                     <img
-                      src={post.authorAvatar}
+                      src={post.authorAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.authorName || 'User')}&background=4f46e5&color=fff`}
                       alt={post.authorName}
                       className="w-10 h-10 rounded-full object-cover ring-2 ring-indigo-500/40"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(post.authorName || 'User')}&background=4f46e5&color=fff`;
+                      }}
                     />
                     <div>
                       <h4 className="font-bold text-sm text-white">{post.authorName}</h4>

@@ -1,8 +1,9 @@
 import React from 'react';
-import { Sparkles, Brain, Download, Share2, Smartphone, Monitor, BookOpen, Send, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { Brain, Share2, Smartphone, Monitor, BookOpen, Send } from 'lucide-react';
 import { GithubIcon } from './icons/GithubIcon';
 import { samplePresets } from '../data/samplePresets';
 import { PostData, DeviceMode, AuthStatus } from '../types';
+import { GitHubUser } from '../services/githubStorage';
 
 interface NavbarProps {
   currentPost: PostData;
@@ -14,6 +15,7 @@ interface NavbarProps {
   onToggleDeviceMode: () => void;
   onNewDraft: () => void;
   authStatus: AuthStatus;
+  githubUser: GitHubUser | null;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -26,9 +28,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   onToggleDeviceMode,
   onNewDraft,
   authStatus,
+  githubUser,
 }) => {
   const isAnyConnected = authStatus.linkedin.connected || authStatus.x.connected;
-  const hasGitHubToken = Boolean(localStorage.getItem('ot_gh_token'));
+  const isPreset = samplePresets.some((p) => p.id === currentPost.id);
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-800 bg-slate-900/90 backdrop-blur-md">
@@ -68,8 +71,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               const selected = samplePresets.find((p) => p.id === e.target.value);
               if (selected) onSelectPreset(selected);
             }}
-            className="text-xs bg-slate-800 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 hover:bg-slate-750 transition"
+            className="text-xs bg-slate-800 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 hover:bg-slate-750 transition max-w-[200px]"
           >
+            {!isPreset && (
+              <option value={currentPost.id}>
+                📝 {currentPost.title?.trim() ? currentPost.title : 'Untitled Draft'}
+              </option>
+            )}
             {samplePresets.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.title}
@@ -101,14 +109,24 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={onOpenGitHubSync}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
-              hasGitHubToken
-                ? 'bg-slate-800 border-slate-700 text-amber-300 hover:border-amber-400/50'
+              githubUser
+                ? 'bg-slate-800 border-amber-500/40 text-amber-300 hover:border-amber-400/70'
                 : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-800'
             }`}
             title="Save and load posts directly to/from your GitHub repository"
           >
-            <GithubIcon className="w-3.5 h-3.5 text-amber-400" />
-            <span className="hidden sm:inline">GitHub Sync</span>
+            {githubUser ? (
+              <img
+                src={githubUser.avatar_url}
+                alt={githubUser.login}
+                className="w-4 h-4 rounded-full object-cover"
+              />
+            ) : (
+              <GithubIcon className="w-3.5 h-3.5 text-amber-400" />
+            )}
+            <span className="hidden sm:inline">
+              {githubUser ? `@${githubUser.login}` : 'GitHub Sync'}
+            </span>
           </button>
 
           {/* Connected Accounts Status Pill (Self-Hosted mode) */}

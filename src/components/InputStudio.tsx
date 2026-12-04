@@ -1,18 +1,31 @@
 import React, { useState } from 'react';
-import { Sparkles, Brain, User, AlertCircle, CheckCircle2, Clock, MapPin, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  Sparkles, Brain, AlertCircle, CheckCircle2, Clock, MapPin,
+  ChevronDown, ChevronUp, FileText, HardDrive
+} from 'lucide-react';
 import { PostData, DiffMetric } from '../types';
+import { getDefaultPostSlug } from '../services/githubStorage';
 
 interface InputStudioProps {
   post: PostData;
   onChange: (updated: Partial<PostData>) => void;
   metrics: DiffMetric;
+  isGitHubConnected?: boolean;
+  isProfileSaved?: boolean;
 }
 
-export const InputStudio: React.FC<InputStudioProps> = ({ post, onChange, metrics }) => {
+export const InputStudio: React.FC<InputStudioProps> = ({
+  post,
+  onChange,
+  metrics,
+  isGitHubConnected = false,
+  isProfileSaved = false,
+}) => {
   const [showAuthorSettings, setShowAuthorSettings] = useState(false);
 
   const polishedCharCount = post.polishedContent.length;
   const rawCharCount = post.rawContent.length;
+  const targetSlug = getDefaultPostSlug(post);
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col gap-5">
@@ -24,16 +37,27 @@ export const InputStudio: React.FC<InputStudioProps> = ({ post, onChange, metric
         >
           <div className="flex items-center gap-3">
             <img
-              src={post.authorAvatar}
+              src={post.authorAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.authorName || 'User')}&background=4f46e5&color=fff`}
               alt={post.authorName}
               className="w-8 h-8 rounded-full object-cover ring-2 ring-indigo-500/30"
               onError={(e) => {
-                // Fallback to placeholder avatar
-                (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(post.authorName)}&background=4f46e5&color=fff`;
+                (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(post.authorName || 'User')}&background=4f46e5&color=fff`;
               }}
             />
             <div>
-              <p className="text-xs font-semibold text-white">{post.authorName}</p>
+              <div className="flex items-center gap-2">
+                <p className="text-xs font-semibold text-white">{post.authorName || 'Anonymous'}</p>
+                {isGitHubConnected && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    GitHub Avatar
+                  </span>
+                )}
+                {isProfileSaved && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 hidden sm:inline-flex items-center gap-1">
+                    <HardDrive className="w-2.5 h-2.5" /> Saved Locally
+                  </span>
+                )}
+              </div>
               <p className="text-[11px] text-slate-400 truncate max-w-[280px] sm:max-w-md">{post.authorTitle}</p>
             </div>
           </div>
@@ -53,6 +77,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({ post, onChange, metric
                 type="text"
                 value={post.authorName}
                 onChange={(e) => onChange({ authorName: e.target.value })}
+                placeholder="Your full name"
                 className="w-full text-xs bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
               />
             </div>
@@ -64,6 +89,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({ post, onChange, metric
                 type="text"
                 value={post.authorHandle}
                 onChange={(e) => onChange({ authorHandle: e.target.value })}
+                placeholder="@yourhandle"
                 className="w-full text-xs bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
               />
             </div>
@@ -75,11 +101,45 @@ export const InputStudio: React.FC<InputStudioProps> = ({ post, onChange, metric
                 type="text"
                 value={post.authorTitle}
                 onChange={(e) => onChange({ authorTitle: e.target.value })}
+                placeholder="Your role, company, or headline"
                 className="w-full text-xs bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1">
+                Profile Avatar URL (Auto-filled on GitHub Connect)
+              </label>
+              <input
+                type="text"
+                value={post.authorAvatar}
+                onChange={(e) => onChange({ authorAvatar: e.target.value })}
+                placeholder="https://avatars.githubusercontent.com/..."
+                className="w-full text-xs font-mono bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-300 focus:outline-none focus:border-indigo-500"
               />
             </div>
           </div>
         )}
+      </div>
+
+      {/* Optional Post Title Bar (used for GitHub commit filename) */}
+      <div className="border border-slate-800 rounded-xl bg-slate-950/60 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
+          <FileText className="w-4 h-4 text-amber-400" />
+          <label htmlFor="post-title-input" className="text-xs font-semibold text-slate-300">
+            Post Title <span className="text-slate-500 font-normal">(Optional)</span>
+          </label>
+        </div>
+        <input
+          id="post-title-input"
+          type="text"
+          value={post.title}
+          onChange={(e) => onChange({ title: e.target.value })}
+          placeholder="Optional title — used as the filename when committing to GitHub..."
+          className="flex-1 text-xs sm:text-sm bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+        />
+        <div className="text-[11px] font-mono text-slate-400 bg-slate-900/90 border border-slate-800 px-2.5 py-1.5 rounded-lg shrink-0 truncate max-w-full sm:max-w-[240px]" title={`Target path: posts/${targetSlug}.md`}>
+          posts/<span className="text-amber-400">{targetSlug}</span>.md
+        </div>
       </div>
 
       {/* Two-Column Editor Studio */}
