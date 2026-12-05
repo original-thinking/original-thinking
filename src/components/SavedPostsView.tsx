@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   ArrowLeft, FolderGit2, RefreshCw, Search, Calendar, Clock,
   Sparkles, Brain, FileText, Share2, Send, GitCommit, ExternalLink,
-  Trash2, Edit3, CheckCircle2, AlertCircle, Loader2, Layers, Globe, Copy, Check, Link2
+  Trash2, Edit3, CheckCircle2, AlertCircle, Loader2, Layers, Globe, Copy, Check, Link2, Lock
 } from 'lucide-react';
 import { PostData, GitCommitRecord } from '../types';
 import {
@@ -20,13 +20,70 @@ interface SavedPostsViewProps {
   onOpenInStudio: (post: PostData) => void;
 }
 
+type PostStatus = 'draft' | 'published';
+
 interface LoadedPostEntry {
+  key: string;
+  repoFullName: string;
+  branch: string;
+  status: PostStatus;
   file: GitHubSavedFile;
   post?: PostData;
   loading: boolean;
   error?: string;
   commits?: GitCommitRecord[];
   commitsLoading?: boolean;
+}
+
+interface PendingFileDescriptor {
+  key: string;
+  repoFullName: string;
+  branch: string;
+  file: GitHubSavedFile;
+}
+
+const ALL_REPOS_FILTER = '__all__';
+const PAGE_SIZE = 10;
+const INITIAL_PREFETCH_CAP = 50;
+const FETCH_MORE_BATCH_SIZE = 20;
+const LOAD_CONCURRENCY = 10;
+
+function getEntryTimestamp(entry: LoadedPostEntry): number {
+  const iso = entry.post?.savedAt || entry.post?.createdAt;
+  if (!iso) return 0;
+  const ts = new Date(iso).getTime();
+  return Number.isNaN(ts) ? 0 : ts;
+}
+
+function sortEntriesChronologically(list: LoadedPostEntry[]): LoadedPostEntry[] {
+  return [...list].sort((a, b) => {
+    const diff = getEntryTimestamp(b) - getEntryTimestamp(a);
+    if (diff !== 0) return diff;
+    return b.key.localeCompare(a.key);
+  });
+}
+
+function resolvePostStatus(
+  repoFullName: string,
+  post: PostData | undefined,
+  draftsRepo: string,
+  publicRepo: string
+): PostStatus {
+  const hasSeparateRepos = Boolean(draftsRepo && publicRepo && draftsRepo !== publicRepo);
+  if (hasSeparateRepos) {
+    if (repoFullName === publicRepo) return 'published';
+    if (repoFullName === draftsRepo) return 'draft';
+  }
+  if (post?.publishedRepo || post?.publicShareUrl) {
+    if (hasSeparateRepos && post?.publishedRepo === draftsRepo) {
+      return 'draft';
+    }
+    return 'published';
+  }
+  if (publicRepo && repoFullName === publicRepo && draftsRepo !== publicRepo) {
+    return 'published';
+  }
+  return 'draft';
 }
 
 function formatDate(iso?: string): string {
@@ -57,30 +114,112 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
 }) => {
   const [token] = useState<string>(() => localStorage.getItem('ot_gh_token') || '');
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
+  const [reposReady, setReposReady] = useState(false);
   const draftsRepo = getStoredDraftsRepo();
   const publicRepo = getStoredPublicRepo();
-  const [selectedRepoFullName, setSelectedRepoFullName] = useState<string>(
-    () => getStoredDraftsRepo() || getStoredPublicRepo() || ''
-  );
-  const [resolvedBranch, setResolvedBranch] = useState<string>('main');
+  const [selectedRepoFilter, setSelectedRepoFilter] = useState<string>(ALL_REPOS_FILTER);
+  const [statusFilter, setStatusFilter] = useState<'all' | PostStatus>('all');
 
   const [entries, setEntries] = useState<LoadedPostEntry[]>([]);
-  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  const [unloadedDescriptors, setUnloadedDescriptors] = useState<PendingFileDescriptor[]>([]);
+  const [visibleLimit, setVisibleLimit] = useState<number>(PAGE_SIZE);
+  const [selectedEntryKey, setSelectedEntryKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [listLoading, setListLoading] = useState(false);
+  const [fetchingMore, setFetchingMore] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
-  const [publishingPath, setPublishingPath] = useState<string | null>(null);
+  const [publishingKey, setPublishingKey] = useState<string | null>(null);
   const [copiedShareUrl, setCopiedShareUrl] = useState(false);
   const [contentViewMode, setContentViewMode] = useState<'polished' | 'raw' | 'split'>('split');
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
 
+  // Cache parsed posts by `${repoFullName}:${sha}` to avoid redundant GitHub API fetches
+  const postCacheRef = useRef<Map<string, PostData>>(new Map());
+  const activeFetchIdRef = useRef<number>(0);
+
+  const loadDescriptorBatch = useCallback(
+    async (
+      descriptors: PendingFileDescriptor[],
+      activeDraftsRepo: string,
+      activePublicRepo: string
+    ): Promise<LoadedPostEntry[]> => {
+      const results: LoadedPostEntry[] = [];
+
+      for (let i = 0; i < descriptors.length; i += LOAD_CONCURRENCY) {
+        const chunk = descriptors.slice(i, i + LOAD_CONCURRENCY);
+        const settled = await Promise.allSettled(
+          chunk.map(async (desc) => {
+            const target = parseOwnerAndRepo(desc.repoFullName, githubUser.login);
+            if (!target) throw new Error(`Invalid repository "${desc.repoFullName}"`);
+            const cacheKey = `${desc.repoFullName}:${desc.file.sha}`;
+            const cached = postCacheRef.current.get(cacheKey);
+            if (cached) return cached;
+            const loaded = await loadPostFromGitHubRepoWithBranch(
+              token,
+              target.owner,
+              target.repo,
+              desc.file.path,
+              desc.branch
+            );
+            postCacheRef.current.set(cacheKey, loaded);
+            return loaded;
+          })
+        );
+
+        chunk.forEach((desc, idx) => {
+          const res = settled[idx];
+          if (res.status === 'fulfilled') {
+            results.push({
+              key: desc.key,
+              repoFullName: desc.repoFullName,
+              branch: desc.branch,
+              status: resolvePostStatus(
+                desc.repoFullName,
+                res.value,
+                activeDraftsRepo,
+                activePublicRepo
+              ),
+              file: desc.file,
+              post: res.value,
+              loading: false,
+            });
+          } else {
+            results.push({
+              key: desc.key,
+              repoFullName: desc.repoFullName,
+              branch: desc.branch,
+              status: resolvePostStatus(
+                desc.repoFullName,
+                undefined,
+                activeDraftsRepo,
+                activePublicRepo
+              ),
+              file: desc.file,
+              loading: false,
+              error: res.reason?.message || 'Failed to load post',
+            });
+          }
+        });
+      }
+
+      return results;
+    },
+    [token, githubUser.login]
+  );
+
   // Load accessible repositories when view opens
   useEffect(() => {
-    if (!isOpen || !token) return;
+    if (!isOpen || !token) {
+      setReposReady(false);
+      return;
+    }
 
     let cancelled = false;
+    setReposReady(false);
     setSuccessMsg('');
+    setErrorMsg('');
+
     (async () => {
       try {
         const fetchedRepos = await listUserRepos(token);
@@ -109,138 +248,173 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
         if (cancelled) return;
         setRepos(working);
 
-        if (resolvedDrafts) {
-          setSelectedRepoFullName(resolvedDrafts);
-        } else if (resolvedPublic) {
-          setSelectedRepoFullName(resolvedPublic);
+        if (resolvedDrafts || resolvedPublic) {
+          setSelectedRepoFilter(ALL_REPOS_FILTER);
         } else if (working.length > 0) {
           const preferred = working.find(
             (r) => r.name.toLowerCase().includes('thinking') || r.name.toLowerCase().includes('posts')
           );
-          setSelectedRepoFullName((preferred || working[0]).full_name);
+          setSelectedRepoFilter((preferred || working[0]).full_name);
+        } else {
+          setSelectedRepoFilter('');
         }
+        setReposReady(true);
       } catch (err: any) {
-        if (!cancelled) setErrorMsg(err.message || 'Failed to load repositories');
+        if (!cancelled) {
+          setErrorMsg(err.message || 'Failed to load repositories');
+          setReposReady(true);
+        }
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [isOpen, token]);
+  }, [isOpen, token, githubUser.login]);
 
-  // Load post index + auto-load last 10 posts whenever selected repo changes
-  const fetchAllPostsIndex = async () => {
-    const target = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
-    if (!token || !target) return;
+  // Load posts from selected repo(s), sort chronologically, and show first 10 items
+  const fetchAllPostsIndex = useCallback(async () => {
+    if (!token) return;
+    const activeDraftsRepo = getStoredDraftsRepo();
+    const activePublicRepo = getStoredPublicRepo();
 
+    const targetRepoNames: string[] = [];
+    if (selectedRepoFilter === ALL_REPOS_FILTER) {
+      if (activeDraftsRepo) targetRepoNames.push(activeDraftsRepo);
+      if (activePublicRepo && !targetRepoNames.includes(activePublicRepo)) {
+        targetRepoNames.push(activePublicRepo);
+      }
+    } else if (selectedRepoFilter) {
+      targetRepoNames.push(selectedRepoFilter);
+    }
+
+    if (targetRepoNames.length === 0) {
+      setEntries([]);
+      setUnloadedDescriptors([]);
+      setSelectedEntryKey(null);
+      return;
+    }
+
+    const fetchId = ++activeFetchIdRef.current;
     setListLoading(true);
     setErrorMsg('');
     setEntries([]);
-    setSelectedFilePath(null);
+    setUnloadedDescriptors([]);
+    setVisibleLimit(PAGE_SIZE);
+    setSelectedEntryKey(null);
 
     try {
-      const repoObj = repos.find((r) => r.full_name === selectedRepoFullName);
-      const { branch, isEmpty } = await getRepoBranchStatus(
-        token,
-        target.owner,
-        target.repo,
-        repoObj?.default_branch
-      );
-      setResolvedBranch(branch);
+      const repoListings = await Promise.all(
+        targetRepoNames.map(async (repoFullName) => {
+          const target = parseOwnerAndRepo(repoFullName, githubUser.login);
+          if (!target) return { repoFullName, branch: 'main', files: [] as GitHubSavedFile[] };
 
-      if (isEmpty) {
+          const repoObj = repos.find((r) => r.full_name === repoFullName);
+          const { branch, isEmpty } = await getRepoBranchStatus(
+            token,
+            target.owner,
+            target.repo,
+            repoObj?.default_branch
+          );
+          if (isEmpty) {
+            return { repoFullName, branch, files: [] as GitHubSavedFile[] };
+          }
+          const files = await listPostsFromGitHubRepo(token, target.owner, target.repo, branch);
+          return { repoFullName, branch, files };
+        })
+      );
+
+      if (activeFetchIdRef.current !== fetchId) return;
+
+      // Interleave files from each repo (reversed) so if total > INITIAL_PREFETCH_CAP we sample across both repos
+      const perRepoQueues = repoListings.map((listing) =>
+        [...listing.files].reverse().map((file) => ({
+          key: `${listing.repoFullName}:${file.path}`,
+          repoFullName: listing.repoFullName,
+          branch: listing.branch,
+          file,
+        }))
+      );
+
+      const allDescriptors: PendingFileDescriptor[] = [];
+      let idx = 0;
+      while (true) {
+        let pushedAny = false;
+        for (const queue of perRepoQueues) {
+          if (idx < queue.length) {
+            allDescriptors.push(queue[idx]);
+            pushedAny = true;
+          }
+        }
+        if (!pushedAny) break;
+        idx += 1;
+      }
+
+      if (allDescriptors.length === 0) {
         setListLoading(false);
         return;
       }
 
-      const files = await listPostsFromGitHubRepo(token, target.owner, target.repo, branch);
+      const initialBatch = allDescriptors.slice(0, INITIAL_PREFETCH_CAP);
+      const remainingDescriptors = allDescriptors.slice(INITIAL_PREFETCH_CAP);
 
-      // Reverse so most recent timestamped / appended files come first, then take last 10 by default
-      const orderedFiles = [...files].reverse();
-      const initialLoadCount = Math.min(10, orderedFiles.length);
-
-      const initialEntries: LoadedPostEntry[] = orderedFiles.map((file, idx) => ({
-        file,
-        loading: idx < initialLoadCount,
-      }));
-      setEntries(initialEntries);
-
-      if (orderedFiles.length > 0) {
-        setSelectedFilePath(orderedFiles[0].path);
-      }
-
-      // Auto-load the last 10 posts in parallel
-      const batchToLoad = orderedFiles.slice(0, initialLoadCount);
-      const results = await Promise.allSettled(
-        batchToLoad.map((file) =>
-          loadPostFromGitHubRepoWithBranch(token, target.owner, target.repo, file.path, branch)
-        )
+      const loadedBatch = await loadDescriptorBatch(
+        initialBatch,
+        activeDraftsRepo,
+        activePublicRepo
       );
+      if (activeFetchIdRef.current !== fetchId) return;
 
-      setEntries((prev) => {
-        const updated = prev.map((entry, idx) => {
-          if (idx >= initialLoadCount) return entry;
-          const res = results[idx];
-          if (res.status === 'fulfilled') {
-            return { ...entry, post: res.value, loading: false };
-          }
-          return {
-            ...entry,
-            loading: false,
-            error: res.reason?.message || 'Failed to load post',
-          };
-        });
-
-        // Sort loaded entries newest-first by savedAt/createdAt while keeping remaining ones below
-        const loadedPart = updated
-          .slice(0, initialLoadCount)
-          .sort((a, b) => {
-            const ta = new Date(a.post?.savedAt || a.post?.createdAt || 0).getTime();
-            const tb = new Date(b.post?.savedAt || b.post?.createdAt || 0).getTime();
-            return tb - ta;
-          });
-        const remainingPart = updated.slice(initialLoadCount);
-        const combined = [...loadedPart, ...remainingPart];
-
-        if (combined.length > 0) {
-          setSelectedFilePath(combined[0].file.path);
-        }
-        return combined;
-      });
+      const sorted = sortEntriesChronologically(loadedBatch);
+      setEntries(sorted);
+      setUnloadedDescriptors(remainingDescriptors);
+      setVisibleLimit(PAGE_SIZE);
+      if (sorted.length > 0) {
+        setSelectedEntryKey(sorted[0].key);
+      }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to load saved posts');
+      if (activeFetchIdRef.current === fetchId) {
+        setErrorMsg(err.message || 'Failed to load saved posts');
+      }
     } finally {
-      setListLoading(false);
+      if (activeFetchIdRef.current === fetchId) {
+        setListLoading(false);
+      }
     }
-  };
+  }, [token, selectedRepoFilter, repos, githubUser.login, loadDescriptorBatch]);
 
   useEffect(() => {
-    if (isOpen && selectedRepoFullName) {
+    if (isOpen && reposReady && selectedRepoFilter) {
       fetchAllPostsIndex();
     }
-  }, [isOpen, selectedRepoFullName]);
+  }, [isOpen, reposReady, selectedRepoFilter, fetchAllPostsIndex]);
 
   // Fetch Git commit history when selecting a post
   useEffect(() => {
-    if (!isOpen || !selectedFilePath || !token) return;
-    const target = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
-    if (!target) return;
-
-    const currentEntry = entries.find((e) => e.file.path === selectedFilePath);
+    if (!isOpen || !selectedEntryKey || !token) return;
+    const currentEntry = entries.find((e) => e.key === selectedEntryKey);
     if (!currentEntry || currentEntry.commits !== undefined || currentEntry.commitsLoading) return;
+
+    const target = parseOwnerAndRepo(currentEntry.repoFullName, githubUser.login);
+    if (!target) return;
 
     setEntries((prev) =>
       prev.map((e) =>
-        e.file.path === selectedFilePath ? { ...e, commitsLoading: true } : e
+        e.key === selectedEntryKey ? { ...e, commitsLoading: true } : e
       )
     );
 
-    listFileCommits(token, target.owner, target.repo, selectedFilePath, resolvedBranch)
+    listFileCommits(
+      token,
+      target.owner,
+      target.repo,
+      currentEntry.file.path,
+      currentEntry.branch
+    )
       .then((commits) => {
         setEntries((prev) =>
           prev.map((e) =>
-            e.file.path === selectedFilePath
+            e.key === selectedEntryKey
               ? { ...e, commits, commitsLoading: false }
               : e
           )
@@ -249,27 +423,27 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
       .catch(() => {
         setEntries((prev) =>
           prev.map((e) =>
-            e.file.path === selectedFilePath
+            e.key === selectedEntryKey
               ? { ...e, commits: [], commitsLoading: false }
               : e
           )
         );
       });
-  }, [isOpen, selectedFilePath, entries.length]);
+  }, [isOpen, selectedEntryKey, entries, token, githubUser.login]);
 
-  // Load an unloaded post on click
+  // Select post (and retry load if it previously errored)
   const handleSelectPost = async (entry: LoadedPostEntry) => {
-    setSelectedFilePath(entry.file.path);
+    setSelectedEntryKey(entry.key);
     setMobileShowDetail(true);
 
     if (entry.post || entry.loading) return;
 
-    const target = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
+    const target = parseOwnerAndRepo(entry.repoFullName, githubUser.login);
     if (!target || !token) return;
 
     setEntries((prev) =>
       prev.map((e) =>
-        e.file.path === entry.file.path ? { ...e, loading: true, error: undefined } : e
+        e.key === entry.key ? { ...e, loading: true, error: undefined } : e
       )
     );
 
@@ -279,17 +453,25 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
         target.owner,
         target.repo,
         entry.file.path,
-        resolvedBranch
+        entry.branch
       );
+      postCacheRef.current.set(`${entry.repoFullName}:${entry.file.sha}`, post);
       setEntries((prev) =>
         prev.map((e) =>
-          e.file.path === entry.file.path ? { ...e, post, loading: false } : e
+          e.key === entry.key
+            ? {
+                ...e,
+                post,
+                status: resolvePostStatus(entry.repoFullName, post, draftsRepo, publicRepo),
+                loading: false,
+              }
+            : e
         )
       );
     } catch (err: any) {
       setEntries((prev) =>
         prev.map((e) =>
-          e.file.path === entry.file.path
+          e.key === entry.key
             ? { ...e, loading: false, error: err.message || 'Failed to load post' }
             : e
         )
@@ -298,9 +480,9 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
   };
 
   const handleDelete = async (entry: LoadedPostEntry) => {
-    const target = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
+    const target = parseOwnerAndRepo(entry.repoFullName, githubUser.login);
     if (!target || !token) return;
-    if (!confirm(`Delete "${entry.post?.title || entry.file.name}" from ${selectedRepoFullName}?`)) {
+    if (!confirm(`Delete "${entry.post?.title || entry.file.name}" from ${entry.repoFullName}?`)) {
       return;
     }
 
@@ -311,12 +493,12 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
         target.repo,
         entry.file.path,
         entry.file.sha,
-        resolvedBranch
+        entry.branch
       );
       setEntries((prev) => {
-        const remaining = prev.filter((e) => e.file.path !== entry.file.path);
-        if (selectedFilePath === entry.file.path) {
-          setSelectedFilePath(remaining[0]?.file.path || null);
+        const remaining = prev.filter((e) => e.key !== entry.key);
+        if (selectedEntryKey === entry.key) {
+          setSelectedEntryKey(remaining[0]?.key || null);
         }
         return remaining;
       });
@@ -332,9 +514,10 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
       setErrorMsg('Please configure a Public Published Repository in GitHub Account settings first.');
       return;
     }
-    const privateTarget = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
+    const privateTarget = parseOwnerAndRepo(entry.repoFullName, githubUser.login);
+    const publicFullName = `${publicTarget.owner}/${publicTarget.repo}`;
 
-    setPublishingPath(entry.file.path);
+    setPublishingKey(entry.key);
     setErrorMsg('');
     setSuccessMsg('');
 
@@ -348,31 +531,58 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
         privateOwner: privateTarget?.owner,
         privateRepo: privateTarget?.repo,
         sourcePrivateSlug: entry.file.id,
-        removeFromPrivate: Boolean(privateTarget && `${privateTarget.owner}/${privateTarget.repo}` !== `${publicTarget.owner}/${publicTarget.repo}`),
+        removeFromPrivate: Boolean(
+          privateTarget && `${privateTarget.owner}/${privateTarget.repo}` !== publicFullName
+        ),
       });
 
+      const publishedPostData: PostData = {
+        ...entry.post,
+        id: result.slug,
+        publishedRepo: publicFullName,
+        publicShareUrl: result.shareUrl,
+      };
+
       if (result.removedFromPrivate) {
-        // Switch view or update entries list
-        setSuccessMsg(`Moved to ${publicTarget.owner}/${publicTarget.repo} & created public link!`);
+        const newKey = `${publicFullName}:${result.path}`;
+        const movedEntry: LoadedPostEntry = {
+          key: newKey,
+          repoFullName: publicFullName,
+          branch: result.branch,
+          status: 'published',
+          file: {
+            ...entry.file,
+            id: result.slug,
+            name: `${result.slug}.md`,
+            path: result.path,
+            html_url: result.html_url,
+          },
+          post: publishedPostData,
+          loading: false,
+        };
+
+        setSuccessMsg(`Moved to ${publicFullName} & created public link!`);
         setEntries((prev) => {
-          const remaining = prev.filter((e) => e.file.path !== entry.file.path);
-          if (selectedFilePath === entry.file.path) {
-            setSelectedFilePath(remaining[0]?.file.path || null);
+          const withoutOld = prev.filter((e) => e.key !== entry.key && e.key !== newKey);
+          if (selectedRepoFilter === ALL_REPOS_FILTER || selectedRepoFilter === publicFullName) {
+            return sortEntriesChronologically([movedEntry, ...withoutOld]);
           }
-          return remaining;
+          return withoutOld;
         });
+        if (selectedRepoFilter === ALL_REPOS_FILTER || selectedRepoFilter === publicFullName) {
+          setSelectedEntryKey(newKey);
+        } else {
+          setSelectedEntryKey(null);
+        }
       } else {
-        setSuccessMsg(`Published to ${publicTarget.owner}/${publicTarget.repo} & created public link!`);
+        setSuccessMsg(`Published to ${publicFullName} & created public link!`);
         setEntries((prev) =>
           prev.map((e) =>
-            e.file.path === entry.file.path && e.post
+            e.key === entry.key && e.post
               ? {
                   ...e,
-                  post: {
-                    ...e.post,
-                    publishedRepo: `${publicTarget.owner}/${publicTarget.repo}`,
-                    publicShareUrl: result.shareUrl,
-                  },
+                  status: 'published',
+                  post: publishedPostData,
                 }
               : e
           )
@@ -383,7 +593,7 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to publish post to public repository');
     } finally {
-      setPublishingPath(null);
+      setPublishingKey(null);
     }
   };
 
@@ -393,10 +603,21 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
     setTimeout(() => setCopiedShareUrl(false), 2000);
   };
 
+  const statusCounts = useMemo(() => {
+    let drafts = 0;
+    let published = 0;
+    for (const e of entries) {
+      if (e.status === 'published') published += 1;
+      else drafts += 1;
+    }
+    return { all: entries.length, drafts, published };
+  }, [entries]);
+
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return entries;
     return entries.filter((e) => {
+      if (statusFilter !== 'all' && e.status !== statusFilter) return false;
+      if (!q) return true;
       const nameMatch = e.file.name.toLowerCase().includes(q);
       const titleMatch = e.post?.title?.toLowerCase().includes(q);
       const contentMatch =
@@ -404,10 +625,47 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
         e.post?.rawContent?.toLowerCase().includes(q);
       return nameMatch || titleMatch || contentMatch;
     });
-  }, [entries, searchQuery]);
+  }, [entries, searchQuery, statusFilter]);
 
-  const selectedEntry = entries.find((e) => e.file.path === selectedFilePath) || null;
-  const loadedCount = entries.filter((e) => Boolean(e.post)).length;
+  const isSearching = Boolean(searchQuery.trim());
+  const displayedEntries = useMemo(() => {
+    if (isSearching) return filteredEntries;
+    return filteredEntries.slice(0, visibleLimit);
+  }, [filteredEntries, isSearching, visibleLimit]);
+
+  const remainingHiddenLoaded = Math.max(0, filteredEntries.length - displayedEntries.length);
+  const totalRemainingCount = remainingHiddenLoaded + unloadedDescriptors.length;
+  const canFetchMore =
+    (!isSearching && remainingHiddenLoaded > 0) || unloadedDescriptors.length > 0;
+
+  const handleFetchMore = async () => {
+    if (fetchingMore) return;
+    const nextLimit = visibleLimit + PAGE_SIZE;
+
+    if (
+      unloadedDescriptors.length > 0 &&
+      (nextLimit > filteredEntries.length || isSearching)
+    ) {
+      setFetchingMore(true);
+      try {
+        const nextBatch = unloadedDescriptors.slice(0, FETCH_MORE_BATCH_SIZE);
+        const stillUnloaded = unloadedDescriptors.slice(FETCH_MORE_BATCH_SIZE);
+        const loadedMore = await loadDescriptorBatch(nextBatch, draftsRepo, publicRepo);
+        setEntries((prev) => sortEntriesChronologically([...prev, ...loadedMore]));
+        setUnloadedDescriptors(stillUnloaded);
+      } catch (err: any) {
+        setErrorMsg(err.message || 'Failed to fetch more posts');
+      } finally {
+        setFetchingMore(false);
+      }
+    }
+
+    setVisibleLimit(nextLimit);
+  };
+
+  const selectedEntry = entries.find((e) => e.key === selectedEntryKey) || null;
+  const totalKnownCount = entries.length + unloadedDescriptors.length;
+  const shownCount = displayedEntries.length;
 
   if (!isOpen) return null;
 
@@ -433,11 +691,11 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
               <div className="flex items-center gap-2">
                 <h2 className="font-bold text-sm sm:text-base text-stone-900 truncate">Saved Posts</h2>
                 <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 font-semibold whitespace-nowrap">
-                  {loadedCount}/{entries.length} loaded
+                  Showing {shownCount} of {totalKnownCount}
                 </span>
               </div>
               <p className="text-[11px] text-stone-500 hidden md:block">
-                Last 10 posts loaded automatically • Click any post in the index to inspect
+                Drafts &amp; Published sorted chronologically • Showing {PAGE_SIZE} at a time
               </p>
             </div>
           </div>
@@ -446,14 +704,19 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
         {/* Right Controls: Repo Selector & Refresh */}
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           <select
-            aria-label="Select GitHub repository"
-            value={selectedRepoFullName}
+            aria-label="Select GitHub repository view"
+            value={selectedRepoFilter}
             onChange={(e) => {
-              setSelectedRepoFullName(e.target.value);
+              setSelectedRepoFilter(e.target.value);
               setSuccessMsg('');
             }}
-            className="h-9 text-xs bg-white border border-stone-300 rounded-xl px-2.5 text-teal-800 font-semibold focus:outline-none focus:border-teal-600 flex-1 sm:flex-initial max-w-[260px]"
+            className="h-9 text-xs bg-white border border-stone-300 rounded-xl px-2.5 text-teal-800 font-semibold focus:outline-none focus:border-teal-600 flex-1 sm:flex-initial max-w-[270px]"
           >
+            {(draftsRepo || publicRepo) && (
+              <option value={ALL_REPOS_FILTER}>
+                All Posts (Drafts &amp; Published)
+              </option>
+            )}
             {repos.map((r) => {
               const roleTag =
                 r.full_name === draftsRepo && r.full_name === publicRepo
@@ -510,8 +773,8 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
             mobileShowDetail ? 'hidden lg:flex' : 'flex'
           }`}
         >
-          {/* Search Input */}
-          <div className="p-3 border-b border-stone-200">
+          {/* Search Input & Status Filter */}
+          <div className="p-3 border-b border-stone-200 space-y-2">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
@@ -523,6 +786,51 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                 className="w-full h-9 pl-8 pr-3 text-xs bg-white border border-stone-200 rounded-xl text-stone-900 placeholder-stone-400 focus:outline-none focus:border-teal-600"
               />
             </div>
+
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/80 border border-stone-200 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('all');
+                  setVisibleLimit(PAGE_SIZE);
+                }}
+                className={`py-1 px-2 rounded-lg transition ${
+                  statusFilter === 'all'
+                    ? 'bg-stone-900 text-white shadow-sm'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                All ({statusCounts.all})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('draft');
+                  setVisibleLimit(PAGE_SIZE);
+                }}
+                className={`py-1 px-2 rounded-lg transition ${
+                  statusFilter === 'draft'
+                    ? 'bg-amber-500 text-stone-950 shadow-sm'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                Drafts ({statusCounts.drafts})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('published');
+                  setVisibleLimit(PAGE_SIZE);
+                }}
+                className={`py-1 px-2 rounded-lg transition ${
+                  statusFilter === 'published'
+                    ? 'bg-teal-700 text-white shadow-sm'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                Published ({statusCounts.published})
+              </button>
+            </div>
           </div>
 
           {/* Index List */}
@@ -530,81 +838,114 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
             {listLoading && entries.length === 0 ? (
               <div className="py-12 text-center text-xs text-stone-500 flex flex-col items-center gap-2">
                 <Loader2 className="w-5 h-5 animate-spin text-teal-700" aria-hidden="true" />
-                <span>Loading saved posts index...</span>
+                <span>Loading saved posts chronologically...</span>
               </div>
-            ) : filteredEntries.length === 0 ? (
+            ) : displayedEntries.length === 0 ? (
               <div className="py-12 px-4 text-center text-xs text-stone-500 space-y-2">
                 <FileText className="w-8 h-8 mx-auto opacity-40" aria-hidden="true" />
-                <p>No saved posts found in <code className="text-teal-800 font-semibold">{selectedRepoFullName}/posts/</code>.</p>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="text-teal-700 hover:underline font-semibold"
-                >
-                  Return to Studio to create one ➔
-                </button>
+                <p>
+                  {entries.length === 0
+                    ? 'No saved posts found in your configured Drafts or Published repositories.'
+                    : 'No posts match the current filter.'}
+                </p>
+                {entries.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="text-teal-700 hover:underline font-semibold"
+                  >
+                    Return to Studio to create one ➔
+                  </button>
+                )}
               </div>
             ) : (
-              filteredEntries.map((entry) => {
-                const isSelected = selectedFilePath === entry.file.path;
-                const post = entry.post;
-                const displayTitle = post?.title?.trim() || formatShortLabel(entry.file.name);
-                const hasSocial = Boolean(post?.socialPosts && post.socialPosts.length > 0);
-                const artifactCount = post?.artifactsGenerated?.length || 0;
+              <>
+                {displayedEntries.map((entry) => {
+                  const isSelected = selectedEntryKey === entry.key;
+                  const post = entry.post;
+                  const displayTitle = post?.title?.trim() || formatShortLabel(entry.file.name);
+                  const hasSocial = Boolean(post?.socialPosts && post.socialPosts.length > 0);
+                  const artifactCount = post?.artifactsGenerated?.length || 0;
+                  const isPublished = entry.status === 'published';
 
-                return (
-                  <button
-                    key={entry.file.path}
-                    type="button"
-                    onClick={() => handleSelectPost(entry)}
-                    className={`w-full text-left p-3 rounded-xl border transition flex flex-col gap-1.5 ${
-                      isSelected
-                        ? 'bg-white border-teal-600/60 shadow-sm ring-1 ring-teal-600/20'
-                        : 'bg-white/70 border-stone-200 hover:border-stone-300 hover:bg-white'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-xs font-bold text-stone-900 line-clamp-1">
-                        {displayTitle}
-                      </span>
-                      {entry.loading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-700 shrink-0" aria-hidden="true" />
-                      ) : post ? (
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">
-                          Loaded
+                  return (
+                    <button
+                      key={entry.key}
+                      type="button"
+                      onClick={() => handleSelectPost(entry)}
+                      className={`w-full text-left p-3 rounded-xl border transition flex flex-col gap-1.5 ${
+                        isSelected
+                          ? 'bg-white border-teal-600/60 shadow-sm ring-1 ring-teal-600/20'
+                          : 'bg-white/70 border-stone-200 hover:border-stone-300 hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-bold text-stone-900 line-clamp-1">
+                          {displayTitle}
                         </span>
-                      ) : (
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 border border-stone-200 shrink-0">
-                          Click to load
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="text-[11px] font-mono text-stone-500 truncate">
-                      {entry.file.path}
-                    </p>
-
-                    {post && (
-                      <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10px] text-stone-500">
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="w-2.5 h-2.5 text-stone-400" aria-hidden="true" />
-                          {formatDate(post.createdAt || post.savedAt)}
-                        </span>
-                        {hasSocial && (
-                          <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-semibold">
-                            Posted
+                        {entry.loading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-700 shrink-0" aria-hidden="true" />
+                        ) : isPublished ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">
+                            <Globe className="w-2.5 h-2.5" aria-hidden="true" />
+                            <span>Published</span>
                           </span>
-                        )}
-                        {artifactCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 font-semibold">
-                            {artifactCount} artifact{artifactCount > 1 ? 's' : ''}
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                            <Lock className="w-2.5 h-2.5" aria-hidden="true" />
+                            <span>Draft</span>
                           </span>
                         )}
                       </div>
-                    )}
-                  </button>
-                );
-              })
+
+                      <p className="text-[11px] font-mono text-stone-500 truncate">
+                        {entry.repoFullName.split('/')[1] || entry.repoFullName}/{entry.file.path}
+                      </p>
+
+                      {post && (
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10px] text-stone-500">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-2.5 h-2.5 text-stone-400" aria-hidden="true" />
+                            {formatDate(post.savedAt || post.createdAt)}
+                          </span>
+                          {hasSocial && (
+                            <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-semibold">
+                              Posted
+                            </span>
+                          )}
+                          {artifactCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 font-semibold">
+                              {artifactCount} artifact{artifactCount > 1 ? 's' : ''}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+
+                {canFetchMore && (
+                  <div className="pt-2 pb-1">
+                    <button
+                      type="button"
+                      onClick={handleFetchMore}
+                      disabled={fetchingMore}
+                      className="w-full min-h-[38px] px-3 py-2 rounded-xl bg-white hover:bg-teal-50 border border-stone-300 hover:border-teal-300 text-xs font-semibold text-teal-800 inline-flex items-center justify-center gap-2 transition shadow-sm disabled:opacity-60"
+                    >
+                      {fetchingMore ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                          <span>Fetching more posts...</span>
+                        </>
+                      ) : (
+                        <span>
+                          Fetch More ({totalRemainingCount} remaining)
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </aside>
@@ -623,7 +964,7 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-900"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>All Posts Index ({entries.length})</span>
+              <span>All Posts Index ({shownCount})</span>
             </button>
           </div>
 
@@ -657,12 +998,27 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                     className="w-11 h-11 rounded-full object-cover ring-2 ring-teal-600/25 shrink-0"
                   />
                   <div className="min-w-0">
-                    <h2 className="text-base sm:text-xl font-extrabold text-stone-900 break-words">
-                      {selectedEntry.post.title || selectedEntry.file.name}
-                    </h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base sm:text-xl font-extrabold text-stone-900 break-words">
+                        {selectedEntry.post.title || selectedEntry.file.name}
+                      </h2>
+                      {selectedEntry.status === 'published' ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 shrink-0">
+                          <Globe className="w-3 h-3" aria-hidden="true" />
+                          <span>Published</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                          <Lock className="w-3 h-3" aria-hidden="true" />
+                          <span>Draft</span>
+                        </span>
+                      )}
+                    </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500 mt-1">
                       <span>{selectedEntry.post.authorName} ({selectedEntry.post.authorHandle})</span>
-                      <span className="font-mono text-amber-800 font-medium">{selectedEntry.file.path}</span>
+                      <span className="font-mono text-amber-800 font-medium">
+                        {selectedEntry.repoFullName}/{selectedEntry.file.path}
+                      </span>
                       <a
                         href={selectedEntry.file.html_url}
                         target="_blank"
@@ -677,15 +1033,15 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {publicRepo && selectedRepoFullName !== publicRepo && (
+                  {publicRepo && selectedEntry.status === 'draft' && (
                     <button
                       type="button"
-                      disabled={publishingPath === selectedEntry.file.path}
+                      disabled={publishingKey === selectedEntry.key}
                       onClick={() => handlePublishAndCreateLink(selectedEntry)}
                       className="min-h-[38px] px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold inline-flex items-center gap-1.5 transition disabled:opacity-50"
-                      title={`Move to ${publicRepo} and create public share link`}
+                      title={`Publish to ${publicRepo} and create public share link`}
                     >
-                      {publishingPath === selectedEntry.file.path ? (
+                      {publishingKey === selectedEntry.key ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                       ) : (
                         <Globe className="w-3.5 h-3.5" aria-hidden="true" />
@@ -696,20 +1052,8 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const currentRepoObj = repos.find((r) => r.full_name === selectedRepoFullName);
-                      const ownerRepo = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
-                      const isDedicatedPublicRepo =
-                        Boolean(
-                          publicRepo &&
-                            selectedRepoFullName === publicRepo &&
-                            selectedRepoFullName !== draftsRepo
-                        ) ||
-                        Boolean(
-                          !publicRepo &&
-                            currentRepoObj &&
-                            !currentRepoObj.private &&
-                            selectedRepoFullName !== draftsRepo
-                        );
+                      const ownerRepo = parseOwnerAndRepo(selectedEntry.repoFullName, githubUser.login);
+                      const isPublishedEntry = selectedEntry.status === 'published';
 
                       const hasValidExplicitPublicRepo = Boolean(
                         selectedEntry.post!.publishedRepo &&
@@ -719,16 +1063,21 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                             selectedEntry.post!.publishedRepo !== draftsRepo)
                       );
 
-                      const resolvedPublishedRepo = hasValidExplicitPublicRepo
+                      const resolvedPublishedRepo = isPublishedEntry
+                        ? selectedEntry.post!.publishedRepo || selectedEntry.repoFullName
+                        : hasValidExplicitPublicRepo
                         ? selectedEntry.post!.publishedRepo
-                        : isDedicatedPublicRepo
-                        ? selectedRepoFullName
                         : undefined;
 
                       const rawDerivedShareUrl =
-                        (hasValidExplicitPublicRepo ? selectedEntry.post!.publicShareUrl : undefined) ||
-                        (isDedicatedPublicRepo && ownerRepo
-                          ? buildShareablePostUrl(ownerRepo.owner, ownerRepo.repo, selectedEntry.file.id, resolvedBranch)
+                        (resolvedPublishedRepo ? selectedEntry.post!.publicShareUrl : undefined) ||
+                        (isPublishedEntry && ownerRepo
+                          ? buildShareablePostUrl(
+                              ownerRepo.owner,
+                              ownerRepo.repo,
+                              selectedEntry.file.id,
+                              selectedEntry.branch
+                            )
                           : undefined);
 
                       const derivedShareUrl = rawDerivedShareUrl
@@ -759,15 +1108,19 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                 </div>
               </div>
 
-              {/* PUBLIC SHARE LINK BANNER (if in public repo or has publicShareUrl) */}
+              {/* PUBLIC SHARE LINK BANNER (if published or has explicit publicShareUrl) */}
               {(() => {
-                const currentRepoObj = repos.find((r) => r.full_name === selectedRepoFullName);
-                const ownerRepo = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
-                const isViewingPublic = currentRepoObj ? !currentRepoObj.private : selectedRepoFullName === publicRepo;
+                const ownerRepo = parseOwnerAndRepo(selectedEntry.repoFullName, githubUser.login);
+                const isPublishedEntry = selectedEntry.status === 'published';
                 const rawShareUrl =
                   selectedEntry.post.publicShareUrl ||
-                  (isViewingPublic && ownerRepo
-                    ? buildShareablePostUrl(ownerRepo.owner, ownerRepo.repo, selectedEntry.file.id, resolvedBranch)
+                  (isPublishedEntry && ownerRepo
+                    ? buildShareablePostUrl(
+                        ownerRepo.owner,
+                        ownerRepo.repo,
+                        selectedEntry.file.id,
+                        selectedEntry.branch
+                      )
                     : '');
                 const shareUrl = rawShareUrl ? normalizeShareablePostUrl(rawShareUrl) : '';
 
