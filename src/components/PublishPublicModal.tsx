@@ -222,44 +222,51 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
     draftsRepoFullName !== publicRepoFullName;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-stone-950/60 backdrop-blur-sm animate-fadeIn"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="publish-public-modal-title"
+    >
+      <div className="w-full max-w-lg bg-white border border-stone-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Header */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200 flex items-center justify-between gap-2 bg-[#F4F1EA]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-2 rounded-xl bg-slate-800 border border-slate-700 text-white shrink-0">
-              <Globe className="w-5 h-5 text-emerald-400" />
+            <div className="p-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 shrink-0">
+              <Globe className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-bold text-sm sm:text-base text-white truncate">Make Post Public &amp; Share Link</h3>
-              <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+              <h3 id="publish-public-modal-title" className="font-bold text-sm sm:text-base text-stone-900 truncate">Make Post Public &amp; Share Link</h3>
+              <p className="text-[11px] sm:text-xs text-stone-600 truncate">
                 Save or update directly to your Public Repo &amp; generate a zero-login link
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0"
+            aria-label="Close Make Post Public modal"
+            className="p-1.5 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/70 transition shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
           {errorMessage && (
-            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
               <span>{errorMessage}</span>
             </div>
           )}
 
           {successMessage && (
-            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs space-y-2">
+            <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-xs space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-teal-700" aria-hidden="true" />
                   <span className="truncate">{successMessage}</span>
                 </div>
                 {committedUrl && (
@@ -267,43 +274,44 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
                     href={committedUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-emerald-200 hover:underline flex items-center gap-1 shrink-0 font-semibold"
+                    className="text-teal-800 hover:underline flex items-center gap-1 shrink-0 font-semibold"
                   >
                     <span>GitHub</span>
-                    <ExternalLink className="w-3 h-3" />
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
                   </a>
                 )}
               </div>
 
               {generatedShareUrl && (
-                <div className="p-2.5 rounded-lg bg-slate-950/90 border border-emerald-500/30 space-y-1.5">
-                  <p className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1">
-                    <Link2 className="w-3.5 h-3.5" />
+                <div className="p-2.5 rounded-lg bg-white border border-teal-200 space-y-1.5">
+                  <p className="text-[11px] font-semibold text-teal-800 flex items-center gap-1">
+                    <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
                     Public Shareable Link (No login required for readers):
                   </p>
                   <div className="flex items-center gap-2">
                     <input
+                      aria-label="Public shareable URL"
                       type="text"
                       readOnly
                       value={generatedShareUrl}
-                      className="flex-1 text-[11px] font-mono bg-slate-900 border border-slate-800 rounded px-2 py-1 text-slate-200 focus:outline-none min-w-0"
+                      className="flex-1 text-[11px] font-mono bg-[#FCFBF8] border border-stone-200 rounded px-2 py-1 text-stone-800 focus:outline-none min-w-0"
                     />
                     <button
                       type="button"
                       onClick={() => handleCopyShareUrl(generatedShareUrl)}
-                      className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0"
+                      className="px-2.5 py-1 rounded bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0"
                     >
-                      {copiedShare ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                      {copiedShare ? <Check className="w-3 h-3" aria-hidden="true" /> : <Copy className="w-3 h-3" aria-hidden="true" />}
                       <span>{copiedShare ? 'Copied' : 'Copy'}</span>
                     </button>
                     <a
                       href={generatedShareUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 shrink-0"
+                      className="p-1.5 rounded bg-stone-100 hover:bg-stone-200 text-stone-700 shrink-0"
                       title="Open public post link"
                     >
-                      <ExternalLink className="w-3 h-3" />
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
                     </a>
                   </div>
                 </div>
@@ -312,13 +320,13 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
           )}
 
           {!githubUser || !publicRepoFullName ? (
-            <div className="p-5 rounded-xl bg-slate-950 border border-slate-800 text-center space-y-3">
-              <GithubIcon className="w-9 h-9 text-emerald-400 mx-auto" />
+            <div className="p-5 rounded-xl bg-[#FCFBF8] border border-stone-200 text-center space-y-3">
+              <GithubIcon className="w-9 h-9 text-teal-700 mx-auto" />
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-white">
+                <p className="text-sm font-bold text-stone-900">
                   {!githubUser ? 'GitHub Account Not Connected' : 'No Public Repository Selected'}
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-stone-600">
                   {!githubUser
                     ? 'Connect your GitHub account and choose a Public Published repository to create shareable links.'
                     : 'Select or create a Public Published repository in your GitHub Account settings.'}
@@ -330,7 +338,7 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
                   onClose();
                   onOpenAccountModal();
                 }}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-indigo-600 hover:from-emerald-400 hover:to-indigo-500 text-white font-bold text-xs inline-flex items-center gap-2 transition"
+                className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs inline-flex items-center gap-2 transition"
               >
                 <GithubIcon className="w-4 h-4" />
                 <span>{!githubUser ? 'Connect GitHub Account' : 'Configure Public Repo'}</span>
@@ -339,11 +347,11 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
           ) : (
             <div className="space-y-4">
               {/* Target Public Repo Banner */}
-              <div className="px-3.5 py-2.5 rounded-xl bg-slate-950 border border-emerald-500/30 flex items-center justify-between gap-2 text-xs">
+              <div className="px-3.5 py-2.5 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <FolderGit2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span className="text-slate-400 shrink-0">Public Repo:</span>
-                  <strong className="text-emerald-300 truncate">{publicRepoFullName}</strong>
+                  <FolderGit2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+                  <span className="text-stone-600 shrink-0">Public Repo:</span>
+                  <strong className="text-teal-900 truncate">{publicRepoFullName}</strong>
                 </div>
                 <button
                   type="button"
@@ -351,7 +359,7 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
                     onClose();
                     onOpenAccountModal();
                   }}
-                  className="text-[11px] text-indigo-400 hover:underline shrink-0"
+                  className="text-[11px] font-semibold text-teal-700 hover:underline shrink-0"
                 >
                   Change
                 </button>
@@ -362,13 +370,13 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setSaveMode('create')}
-                  className={`px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-2 transition ${
+                  className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition ${
                     saveMode === 'create'
-                      ? 'bg-slate-800 border-emerald-500 text-white'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                      ? 'bg-teal-50 border-teal-500 text-teal-950'
+                      : 'bg-[#FCFBF8] border-stone-200 text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  <FilePlus2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <FilePlus2 className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
                   <span>Create New Public Post</span>
                 </button>
 
@@ -381,13 +389,13 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
                       setSelectedExistingId(existingFiles[0].id);
                     }
                   }}
-                  className={`px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-2 transition disabled:opacity-45 disabled:cursor-not-allowed ${
+                  className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition disabled:opacity-45 disabled:cursor-not-allowed ${
                     saveMode === 'update'
-                      ? 'bg-slate-800 border-indigo-500 text-white'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                      ? 'bg-amber-50 border-amber-400 text-amber-950'
+                      : 'bg-[#FCFBF8] border-stone-200 text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  <FileEdit className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                  <FileEdit className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
                   <span>
                     {loadingFiles
                       ? 'Checking repo...'
@@ -399,40 +407,42 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
               </div>
 
               {/* Title, File Path & Commit Message */}
-              <div className="p-3.5 sm:p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-3">
+              <div className="p-3.5 sm:p-4 rounded-xl bg-[#FCFBF8] border border-stone-200 space-y-3">
                 <div>
-                  <label className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1">
+                  <label htmlFor="pub-post-title" className="text-[11px] font-semibold text-stone-600 uppercase tracking-wider block mb-1">
                     Post Title (Optional)
                   </label>
                   <input
+                    id="pub-post-title"
                     type="text"
                     value={currentPost.title}
                     onChange={(e) => onUpdatePost({ title: e.target.value })}
                     placeholder="Enter a title for this post..."
-                    className="w-full text-xs bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full text-xs bg-white border border-stone-300 rounded-lg px-3 py-2 text-stone-900 focus:outline-none focus:border-teal-600"
                   />
                 </div>
 
                 {saveMode === 'create' ? (
                   <div>
-                    <label className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1">
+                    <label htmlFor="pub-post-slug" className="text-[11px] font-semibold text-stone-600 uppercase tracking-wider block mb-1">
                       Public File Path
                     </label>
-                    <div className="flex items-center bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono">
-                      <span className="text-slate-500">posts/</span>
+                    <div className="flex items-center bg-white border border-stone-300 rounded-lg px-3 py-1.5 text-xs font-mono">
+                      <span className="text-stone-400">posts/</span>
                       <input
+                        id="pub-post-slug"
                         type="text"
                         value={newSlug}
                         onChange={(e) => {
                           setIsSlugManuallyEdited(true);
                           setNewSlug(e.target.value);
                         }}
-                        className="flex-1 bg-transparent text-emerald-400 focus:outline-none min-w-0"
+                        className="flex-1 bg-transparent text-teal-800 font-semibold focus:outline-none min-w-0"
                       />
-                      <span className="text-slate-500">.md</span>
+                      <span className="text-stone-400">.md</span>
                     </div>
                     {newSlugConflict && (
-                      <p className="text-[11px] text-amber-400 mt-1.5 flex items-center justify-between gap-2">
+                      <p className="text-[11px] text-amber-800 mt-1.5 flex items-center justify-between gap-2">
                         <span>Public post already exists. Rename or switch to Update Existing.</span>
                         <button
                           type="button"
@@ -449,13 +459,14 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
                   </div>
                 ) : (
                   <div>
-                    <label className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1">
+                    <label htmlFor="pub-post-existing" className="text-[11px] font-semibold text-stone-600 uppercase tracking-wider block mb-1">
                       Select Public Post to Update
                     </label>
                     <select
+                      id="pub-post-existing"
                       value={selectedExistingId}
                       onChange={(e) => setSelectedExistingId(e.target.value)}
-                      className="w-full text-xs font-mono bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-indigo-300 focus:outline-none focus:border-indigo-500"
+                      className="w-full text-xs font-mono bg-white border border-stone-300 rounded-lg px-3 py-2 text-teal-800 focus:outline-none focus:border-teal-600"
                     >
                       {existingFiles.map((f) => (
                         <option key={f.sha} value={f.id}>
@@ -467,28 +478,29 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
                 )}
 
                 <div>
-                  <label className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1">
+                  <label htmlFor="pub-post-commit" className="text-[11px] font-semibold text-stone-600 uppercase tracking-wider block mb-1">
                     Commit Message (Optional)
                   </label>
                   <input
+                    id="pub-post-commit"
                     type="text"
                     value={commitMessage}
                     onChange={(e) => setCommitMessage(e.target.value)}
                     placeholder={`Publish post: ${currentPost.title || cleanNewSlug}`}
-                    className="w-full text-xs bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                    className="w-full text-xs bg-white border border-stone-300 rounded-lg px-3 py-2 text-stone-900 placeholder-stone-400 focus:outline-none focus:border-teal-600"
                   />
                 </div>
 
                 {hasDifferentPrivateRepo && (
-                  <label className="flex items-start gap-2 pt-1 text-xs text-slate-300 cursor-pointer">
+                  <label className="flex items-start gap-2 pt-1 text-xs text-stone-700 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={removeFromPrivate}
                       onChange={(e) => setRemoveFromPrivate(e.target.checked)}
-                      className="mt-0.5 rounded bg-slate-800 border-slate-700 text-emerald-500"
+                      className="mt-0.5 rounded bg-white border-stone-300 text-teal-700"
                     />
                     <span>
-                      Move draft out of Private Repo (<code className="text-amber-300 text-[11px]">{draftsRepoFullName}</code>) after publishing
+                      Move draft out of Private Repo (<code className="text-amber-800 font-semibold text-[11px]">{draftsRepoFullName}</code>) after publishing
                     </span>
                   </label>
                 )}
@@ -499,9 +511,9 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
                 type="button"
                 onClick={handlePublishPublic}
                 disabled={isPublishing || (saveMode === 'update' && !selectedExistingId)}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-indigo-600 hover:from-emerald-400 hover:to-indigo-500 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                {isPublishing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Globe className="w-4 h-4" />}
+                {isPublishing ? <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Globe className="w-4 h-4" aria-hidden="true" />}
                 <span>
                   {isPublishing
                     ? 'Publishing to Public Repo...'
@@ -515,20 +527,21 @@ export const PublishPublicModal: React.FC<PublishPublicModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between text-xs text-slate-400">
+        <div className="px-4 sm:px-6 py-3 border-t border-stone-200 bg-[#F4F1EA] flex items-center justify-between text-xs text-stone-600">
           <button
             type="button"
             onClick={() => {
               onClose();
               onOpenAccountModal();
             }}
-            className="text-indigo-400 hover:underline"
+            className="text-teal-700 font-semibold hover:underline"
           >
             Repo Settings
           </button>
           <button
+            type="button"
             onClick={onClose}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-700 hover:text-stone-900 hover:bg-stone-200/70 transition"
           >
             Close
           </button>

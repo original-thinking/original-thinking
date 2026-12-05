@@ -412,31 +412,31 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950 text-slate-100 flex flex-col">
+    <div className="fixed inset-0 z-50 bg-[#FCFBF8] text-stone-900 flex flex-col">
       
       {/* FULL-SCREEN HEADER */}
-      <header className="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <header className="border-b border-stone-200 bg-[#FCFBF8]/95 backdrop-blur-md px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onClose}
-            className="h-9 px-3 rounded-lg bg-slate-800 hover:bg-slate-750 border border-slate-700 text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1.5 transition shrink-0"
+            className="min-h-[38px] px-3 rounded-xl bg-white hover:bg-[#F4F1EA] border border-stone-200 text-xs font-semibold text-stone-800 inline-flex items-center gap-1.5 transition shrink-0 shadow-sm"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">Back to Studio</span>
             <span className="sm:hidden">Back</span>
           </button>
 
           <div className="flex items-center gap-2 min-w-0">
-            <FolderGit2 className="w-5 h-5 text-amber-400 shrink-0" />
+            <FolderGit2 className="w-5 h-5 text-amber-600 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="font-bold text-sm sm:text-base text-white truncate">Saved Posts</h2>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-400/10 text-amber-300 border border-amber-400/20 font-medium whitespace-nowrap">
+                <h2 className="font-bold text-sm sm:text-base text-stone-900 truncate">Saved Posts</h2>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 font-semibold whitespace-nowrap">
                   {loadedCount}/{entries.length} loaded
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 hidden md:block">
+              <p className="text-[11px] text-stone-500 hidden md:block">
                 Last 10 posts loaded automatically • Click any post in the index to inspect
               </p>
             </div>
@@ -446,12 +446,13 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
         {/* Right Controls: Repo Selector & Refresh */}
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           <select
+            aria-label="Select GitHub repository"
             value={selectedRepoFullName}
             onChange={(e) => {
               setSelectedRepoFullName(e.target.value);
               setSuccessMsg('');
             }}
-            className="h-9 text-xs bg-slate-950 border border-slate-700 rounded-lg px-2.5 text-amber-300 font-medium focus:outline-none focus:border-amber-500 flex-1 sm:flex-initial max-w-[260px]"
+            className="h-9 text-xs bg-white border border-stone-300 rounded-xl px-2.5 text-teal-800 font-semibold focus:outline-none focus:border-teal-600 flex-1 sm:flex-initial max-w-[260px]"
           >
             {repos.map((r) => {
               const roleTag =
@@ -476,10 +477,10 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
             type="button"
             onClick={fetchAllPostsIndex}
             disabled={listLoading}
-            className="h-9 px-3 rounded-lg bg-slate-800 hover:bg-slate-750 border border-slate-700 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 transition shrink-0"
+            className="min-h-[38px] px-3 rounded-xl bg-white hover:bg-[#F4F1EA] border border-stone-200 text-xs font-semibold text-stone-800 inline-flex items-center gap-1.5 transition shrink-0 shadow-sm"
             title="Refresh posts from GitHub"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${listLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${listLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span className="hidden sm:inline">Refresh</span>
           </button>
         </div>
@@ -487,15 +488,15 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
 
       {/* Status Banners */}
       {errorMsg && (
-        <div className="px-4 sm:px-6 py-2.5 bg-red-500/10 border-b border-red-500/20 text-red-300 text-xs flex items-center gap-2 shrink-0">
-          <AlertCircle className="w-4 h-4 shrink-0" />
+        <div className="px-4 sm:px-6 py-2.5 bg-red-50 border-b border-red-200 text-red-800 text-xs flex items-center gap-2 shrink-0">
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {successMsg && (
-        <div className="px-4 sm:px-6 py-2.5 bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-300 text-xs flex items-center gap-2 shrink-0">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
+        <div className="px-4 sm:px-6 py-2.5 bg-teal-50 border-b border-teal-200 text-teal-900 text-xs flex items-center gap-2 shrink-0">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-teal-700" aria-hidden="true" />
           <span>{successMsg}</span>
         </div>
       )}
@@ -505,20 +506,21 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
         
         {/* LEFT SIDEBAR: INDEX OF ALL POSTS */}
         <aside
-          className={`w-full lg:w-80 xl:w-96 border-r border-slate-800 bg-slate-900/50 flex flex-col shrink-0 ${
+          className={`w-full lg:w-80 xl:w-96 border-r border-stone-200 bg-[#F4F1EA] flex flex-col shrink-0 ${
             mobileShowDetail ? 'hidden lg:flex' : 'flex'
           }`}
         >
           {/* Search Input */}
-          <div className="p-3 border-b border-slate-800">
+          <div className="p-3 border-b border-stone-200">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
+                aria-label="Filter saved posts"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter posts by title or filename..."
-                className="w-full h-9 pl-8 pr-3 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                className="w-full h-9 pl-8 pr-3 text-xs bg-white border border-stone-200 rounded-xl text-stone-900 placeholder-stone-400 focus:outline-none focus:border-teal-600"
               />
             </div>
           </div>
@@ -526,18 +528,18 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
           {/* Index List */}
           <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
             {listLoading && entries.length === 0 ? (
-              <div className="py-12 text-center text-xs text-slate-400 flex flex-col items-center gap-2">
-                <Loader2 className="w-5 h-5 animate-spin text-amber-400" />
+              <div className="py-12 text-center text-xs text-stone-500 flex flex-col items-center gap-2">
+                <Loader2 className="w-5 h-5 animate-spin text-teal-700" aria-hidden="true" />
                 <span>Loading saved posts index...</span>
               </div>
             ) : filteredEntries.length === 0 ? (
-              <div className="py-12 px-4 text-center text-xs text-slate-500 space-y-2">
-                <FileText className="w-8 h-8 mx-auto opacity-40" />
-                <p>No saved posts found in <code className="text-amber-400">{selectedRepoFullName}/posts/</code>.</p>
+              <div className="py-12 px-4 text-center text-xs text-stone-500 space-y-2">
+                <FileText className="w-8 h-8 mx-auto opacity-40" aria-hidden="true" />
+                <p>No saved posts found in <code className="text-teal-800 font-semibold">{selectedRepoFullName}/posts/</code>.</p>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="text-amber-400 hover:underline font-semibold"
+                  className="text-teal-700 hover:underline font-semibold"
                 >
                   Return to Studio to create one ➔
                 </button>
@@ -557,44 +559,44 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                     onClick={() => handleSelectPost(entry)}
                     className={`w-full text-left p-3 rounded-xl border transition flex flex-col gap-1.5 ${
                       isSelected
-                        ? 'bg-indigo-600/15 border-indigo-500/50 shadow-sm'
-                        : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700 hover:bg-slate-900/80'
+                        ? 'bg-white border-teal-600/60 shadow-sm ring-1 ring-teal-600/20'
+                        : 'bg-white/70 border-stone-200 hover:border-stone-300 hover:bg-white'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-xs font-semibold text-white line-clamp-1">
+                      <span className="text-xs font-bold text-stone-900 line-clamp-1">
                         {displayTitle}
                       </span>
                       {entry.loading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400 shrink-0" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-700 shrink-0" aria-hidden="true" />
                       ) : post ? (
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 shrink-0">
                           Loaded
                         </span>
                       ) : (
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 shrink-0">
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 border border-stone-200 shrink-0">
                           Click to load
                         </span>
                       )}
                     </div>
 
-                    <p className="text-[11px] font-mono text-slate-400 truncate">
+                    <p className="text-[11px] font-mono text-stone-500 truncate">
                       {entry.file.path}
                     </p>
 
                     {post && (
-                      <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10px] text-slate-400">
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10px] text-stone-500">
                         <span className="inline-flex items-center gap-1">
-                          <Clock className="w-2.5 h-2.5 text-slate-500" />
+                          <Clock className="w-2.5 h-2.5 text-stone-400" aria-hidden="true" />
                           {formatDate(post.createdAt || post.savedAt)}
                         </span>
                         {hasSocial && (
-                          <span className="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30 font-medium">
+                          <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-semibold">
                             Posted
                           </span>
                         )}
                         {artifactCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 font-semibold">
                             {artifactCount} artifact{artifactCount > 1 ? 's' : ''}
                           </span>
                         )}
@@ -609,7 +611,7 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
 
         {/* RIGHT PANE: SELECTED POST DETAILS, METADATA & CHANGE HISTORY */}
         <section
-          className={`flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 ${
+          className={`flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-[#FCFBF8] ${
             mobileShowDetail ? 'block' : 'hidden lg:block'
           }`}
         >
@@ -618,57 +620,57 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
             <button
               type="button"
               onClick={() => setMobileShowDetail(false)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-400 hover:text-amber-300"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-900"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>All Posts Index ({entries.length})</span>
             </button>
           </div>
 
           {!selectedEntry ? (
-            <div className="h-full min-h-[360px] flex flex-col items-center justify-center text-slate-500 text-sm text-center gap-2">
-              <FileText className="w-10 h-10 opacity-40" />
+            <div className="h-full min-h-[360px] flex flex-col items-center justify-center text-stone-500 text-sm text-center gap-2">
+              <FileText className="w-10 h-10 opacity-40" aria-hidden="true" />
               <p>Select a post from the index on the left to inspect its content and metadata.</p>
             </div>
           ) : selectedEntry.loading ? (
-            <div className="h-full min-h-[360px] flex flex-col items-center justify-center text-slate-400 text-xs gap-2">
-              <Loader2 className="w-6 h-6 animate-spin text-amber-400" />
+            <div className="h-full min-h-[360px] flex flex-col items-center justify-center text-stone-600 text-xs gap-2">
+              <Loader2 className="w-6 h-6 animate-spin text-teal-700" aria-hidden="true" />
               <span>Loading post &amp; metadata from GitHub...</span>
             </div>
           ) : selectedEntry.error ? (
-            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-xs">
+            <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs">
               {selectedEntry.error}
             </div>
           ) : selectedEntry.post ? (
             <div className="max-w-5xl mx-auto space-y-6">
               
               {/* POST HEADER & ACTIONS */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5 min-w-0">
                   <img
                     src={
                       selectedEntry.post.authorAvatar ||
                       githubUser.avatar_url ||
-                      `https://ui-avatars.com/api/?name=${encodeURIComponent(selectedEntry.post.authorName || 'User')}&background=4f46e5&color=fff`
+                      `https://ui-avatars.com/api/?name=${encodeURIComponent(selectedEntry.post.authorName || 'User')}&background=0f766e&color=fff`
                     }
                     alt={selectedEntry.post.authorName}
-                    className="w-11 h-11 rounded-full object-cover ring-2 ring-indigo-500/30 shrink-0"
+                    className="w-11 h-11 rounded-full object-cover ring-2 ring-teal-600/25 shrink-0"
                   />
                   <div className="min-w-0">
-                    <h2 className="text-base sm:text-xl font-bold text-white break-words">
+                    <h2 className="text-base sm:text-xl font-extrabold text-stone-900 break-words">
                       {selectedEntry.post.title || selectedEntry.file.name}
                     </h2>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 mt-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500 mt-1">
                       <span>{selectedEntry.post.authorName} ({selectedEntry.post.authorHandle})</span>
-                      <span className="font-mono text-amber-400/90">{selectedEntry.file.path}</span>
+                      <span className="font-mono text-amber-800 font-medium">{selectedEntry.file.path}</span>
                       <a
                         href={selectedEntry.file.html_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-indigo-400 hover:underline inline-flex items-center gap-1"
+                        className="text-teal-700 font-semibold hover:underline inline-flex items-center gap-1"
                       >
                         <span>View on GitHub</span>
-                        <ExternalLink className="w-3 h-3" />
+                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
                       </a>
                     </div>
                   </div>
@@ -680,13 +682,13 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                       type="button"
                       disabled={publishingPath === selectedEntry.file.path}
                       onClick={() => handlePublishAndCreateLink(selectedEntry)}
-                      className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50"
+                      className="min-h-[38px] px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold inline-flex items-center gap-1.5 transition disabled:opacity-50"
                       title={`Move to ${publicRepo} and create public share link`}
                     >
                       {publishingPath === selectedEntry.file.path ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                       ) : (
-                        <Globe className="w-3.5 h-3.5" />
+                        <Globe className="w-3.5 h-3.5" aria-hidden="true" />
                       )}
                       <span>Publish &amp; Create Link</span>
                     </button>
@@ -712,18 +714,18 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                       });
                       onClose();
                     }}
-                    className="h-9 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                    className="min-h-[38px] px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
+                    <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Open in Studio</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(selectedEntry)}
-                    className="h-9 px-3 rounded-lg bg-slate-800 hover:bg-red-500/15 border border-slate-700 hover:border-red-500/40 text-slate-300 hover:text-red-300 text-xs font-medium inline-flex items-center gap-1.5 transition"
+                    className="min-h-[38px] px-3 rounded-xl bg-[#FCFBF8] hover:bg-red-50 border border-stone-200 hover:border-red-200 text-stone-600 hover:text-red-700 text-xs font-semibold inline-flex items-center gap-1.5 transition"
                     title="Delete from GitHub repo"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span className="hidden sm:inline">Delete</span>
                   </button>
                 </div>
@@ -743,31 +745,31 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                 if (!shareUrl) return null;
 
                 return (
-                  <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="bg-teal-50 border border-teal-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-                        <Link2 className="w-4 h-4" />
+                      <p className="text-xs font-bold text-teal-900 flex items-center gap-1.5">
+                        <Link2 className="w-4 h-4 text-teal-700" aria-hidden="true" />
                         <span>Public Shareable Link (Anyone can open without signing in)</span>
                       </p>
-                      <p className="text-xs font-mono text-slate-200 truncate">{shareUrl}</p>
+                      <p className="text-xs font-mono text-stone-700 truncate">{shareUrl}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => handleCopyShareUrl(shareUrl)}
-                        className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                        className="h-8 px-3 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
                       >
-                        {copiedShareUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedShareUrl ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
                         <span>{copiedShareUrl ? 'Copied!' : 'Copy Link'}</span>
                       </button>
                       <a
                         href={shareUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="h-8 px-3 rounded-lg bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
+                        className="h-8 px-3 rounded-lg bg-white border border-stone-300 hover:bg-stone-100 text-stone-800 text-xs font-semibold inline-flex items-center gap-1.5 transition"
                       >
                         <span>Open</span>
-                        <ExternalLink className="w-3 h-3" />
+                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
                       </a>
                     </div>
                   </div>
@@ -778,27 +780,27 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 
                 {/* Card 1: Post Metadata */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-indigo-400" />
+                <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
                     <span>Post Metadata</span>
                   </h4>
                   <div className="space-y-1.5 text-xs">
                     <div className="flex justify-between gap-2">
-                      <span className="text-slate-400">Created:</span>
-                      <span className="text-slate-200 font-medium text-right">
+                      <span className="text-stone-500">Created:</span>
+                      <span className="text-stone-800 font-medium text-right">
                         {formatDate(selectedEntry.post.createdAt || selectedEntry.post.savedAt)}
                       </span>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <span className="text-slate-400">Last Saved:</span>
-                      <span className="text-slate-200 font-medium text-right">
+                      <span className="text-stone-500">Last Saved:</span>
+                      <span className="text-stone-800 font-medium text-right">
                         {formatDate(selectedEntry.post.savedAt)}
                       </span>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <span className="text-slate-400">Origin Note:</span>
-                      <span className="text-amber-300 font-medium text-right truncate max-w-[160px]" title={selectedEntry.post.rawNoteDate}>
+                      <span className="text-stone-500">Origin Note:</span>
+                      <span className="text-amber-800 font-semibold text-right truncate max-w-[160px]" title={selectedEntry.post.rawNoteDate}>
                         {selectedEntry.post.rawNoteDate || 'N/A'}
                       </span>
                     </div>
@@ -806,9 +808,9 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                 </div>
 
                 {/* Card 2: Artifacts Generated */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                    <Share2 className="w-3.5 h-3.5 text-amber-400" />
+                <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
+                    <Share2 className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
                     <span>Artifacts Generated</span>
                   </h4>
                   {selectedEntry.post.artifactsGenerated && selectedEntry.post.artifactsGenerated.length > 0 ? (
@@ -816,24 +818,24 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                       {selectedEntry.post.artifactsGenerated.map((art, i) => (
                         <div
                           key={`${art.type}-${i}`}
-                          className="p-2 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-[11px]"
+                          className="p-2 rounded-lg bg-[#FCFBF8] border border-stone-200 flex items-center justify-between gap-2 text-[11px]"
                         >
-                          <span className="text-amber-300 font-medium truncate">{art.label}</span>
-                          <span className="text-slate-500 shrink-0">{formatDate(art.generatedAt)}</span>
+                          <span className="text-amber-900 font-semibold truncate">{art.label}</span>
+                          <span className="text-stone-500 shrink-0">{formatDate(art.generatedAt)}</span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 text-xs text-slate-500">
+                    <div className="p-3 rounded-lg bg-[#FCFBF8] border border-stone-200 text-xs text-stone-500">
                       No exported artifacts recorded yet (LinkedIn Text, PDF Carousel, X Thread, or Embed).
                     </div>
                   )}
                 </div>
 
                 {/* Card 3: Direct Social Posting Status */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                    <Send className="w-3.5 h-3.5 text-sky-400" />
+                <div className="bg-white border border-stone-200 rounded-2xl p-4 space-y-2.5 shadow-sm">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
+                    <Send className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
                     <span>Direct Social Publishing</span>
                   </h4>
                   {selectedEntry.post.socialPosts && selectedEntry.post.socialPosts.length > 0 ? (
@@ -841,11 +843,11 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                       {selectedEntry.post.socialPosts.map((sp, i) => (
                         <div
                           key={`${sp.platform}-${i}`}
-                          className="p-2 rounded-lg bg-slate-950 border border-slate-800 text-[11px] space-y-1"
+                          className="p-2 rounded-lg bg-[#FCFBF8] border border-stone-200 text-[11px] space-y-1"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-emerald-400 flex items-center gap-1">
-                              <CheckCircle2 className="w-3 h-3" />
+                            <span className="font-semibold text-teal-800 flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3 text-teal-700" aria-hidden="true" />
                               {sp.platform === 'linkedin' ? 'LinkedIn' : 'X (Twitter)'} • {sp.format}
                             </span>
                             {sp.postUrl && (
@@ -853,18 +855,18 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                                 href={sp.postUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-sky-400 hover:underline inline-flex items-center gap-0.5"
+                                className="text-teal-700 hover:underline inline-flex items-center gap-0.5 font-semibold"
                               >
-                                View <ExternalLink className="w-2.5 h-2.5" />
+                                View <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
                               </a>
                             )}
                           </div>
-                          <p className="text-slate-500">{formatDate(sp.publishedAt)}</p>
+                          <p className="text-stone-500">{formatDate(sp.publishedAt)}</p>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 text-xs text-slate-500">
+                    <div className="p-3 rounded-lg bg-[#FCFBF8] border border-stone-200 text-xs text-stone-500">
                       Not posted directly from connected LinkedIn/X accounts yet.
                     </div>
                   )}
@@ -873,18 +875,18 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
               </div>
 
               {/* DUAL-LAYER POST CONTENT VIEWER */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                    <Layers className="w-4 h-4 text-indigo-400" />
+              <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-stone-100">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
+                    <Layers className="w-4 h-4 text-teal-700" aria-hidden="true" />
                     <span>Saved Content</span>
                   </h4>
-                  <div className="inline-flex p-1 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+                  <div className="inline-flex p-1 rounded-xl bg-[#F4F1EA] border border-stone-200 text-xs">
                     <button
                       type="button"
                       onClick={() => setContentViewMode('split')}
-                      className={`px-2.5 py-1 rounded-lg font-medium transition ${
-                        contentViewMode === 'split' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'
+                      className={`px-2.5 py-1 rounded-lg font-semibold transition ${
+                        contentViewMode === 'split' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:text-stone-900'
                       }`}
                     >
                       Side-by-Side
@@ -892,8 +894,8 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setContentViewMode('polished')}
-                      className={`px-2.5 py-1 rounded-lg font-medium transition ${
-                        contentViewMode === 'polished' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+                      className={`px-2.5 py-1 rounded-lg font-semibold transition ${
+                        contentViewMode === 'polished' ? 'bg-teal-700 text-white' : 'text-stone-600 hover:text-stone-900'
                       }`}
                     >
                       AI Polished
@@ -901,8 +903,8 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setContentViewMode('raw')}
-                      className={`px-2.5 py-1 rounded-lg font-medium transition ${
-                        contentViewMode === 'raw' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'
+                      className={`px-2.5 py-1 rounded-lg font-semibold transition ${
+                        contentViewMode === 'raw' ? 'bg-amber-500 text-stone-950' : 'text-stone-600 hover:text-stone-900'
                       }`}
                     >
                       Raw Thinking
@@ -916,31 +918,31 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                   }`}
                 >
                   {(contentViewMode === 'split' || contentViewMode === 'polished') && (
-                    <div className="p-4 rounded-xl bg-slate-950 border border-indigo-500/30 space-y-2">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-300 uppercase tracking-wider">
-                        <Sparkles className="w-3.5 h-3.5" />
+                    <div className="p-4 rounded-xl bg-[#FCFBF8] border border-stone-200 space-y-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900 uppercase tracking-wider">
+                        <Sparkles className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
                         <span>AI Polished Version</span>
                       </div>
-                      <div className="text-xs sm:text-sm text-slate-200 whitespace-pre-line leading-relaxed">
+                      <div className="text-xs sm:text-sm text-stone-800 whitespace-pre-line leading-relaxed">
                         {selectedEntry.post.polishedContent || '(Empty)'}
                       </div>
                     </div>
                   )}
 
                   {(contentViewMode === 'split' || contentViewMode === 'raw') && (
-                    <div className="p-4 rounded-xl bg-[#fefce8] text-slate-900 border border-amber-300 space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-xs font-bold text-amber-900 uppercase tracking-wider">
+                    <div className="p-4 rounded-xl bg-[#fffdf7] text-stone-900 border border-amber-300 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs font-bold text-amber-950 uppercase tracking-wider">
                         <span className="flex items-center gap-1.5">
-                          <Brain className="w-3.5 h-3.5 text-amber-700" />
+                          <Brain className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
                           <span>Original Human Thinking</span>
                         </span>
                       </div>
                       {selectedEntry.post.rawNoteContext && (
-                        <p className="text-[11px] italic text-amber-800 bg-amber-100/80 px-2.5 py-1.5 rounded border-l-2 border-amber-500">
+                        <p className="text-[11px] italic text-amber-900 bg-amber-100/80 px-2.5 py-1.5 rounded border-l-2 border-amber-500">
                           {selectedEntry.post.rawNoteContext}
                         </p>
                       )}
-                      <div className="font-mono text-xs text-slate-800 whitespace-pre-line leading-relaxed">
+                      <div className="font-mono text-xs text-stone-800 whitespace-pre-line leading-relaxed">
                         {selectedEntry.post.rawContent || '(Empty)'}
                       </div>
                     </div>
@@ -952,7 +954,7 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                     {selectedEntry.post.tags.map((tag, idx) => (
                       <span
                         key={idx}
-                        className="text-[11px] px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-blue-400"
+                        className="text-[11px] px-2 py-0.5 rounded-md bg-[#F4F1EA] border border-stone-200 text-teal-800 font-semibold"
                       >
                         {tag}
                       </span>
@@ -962,15 +964,15 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
               </div>
 
               {/* CHANGE HISTORY (GIT COMMITS) */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                  <GitCommit className="w-4 h-4 text-emerald-400" />
+              <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
+                  <GitCommit className="w-4 h-4 text-teal-700" aria-hidden="true" />
                   <span>Change History (Git Commits)</span>
                 </h4>
 
                 {selectedEntry.commitsLoading ? (
-                  <div className="py-4 text-xs text-slate-400 flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                  <div className="py-4 text-xs text-stone-500 flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-teal-700" aria-hidden="true" />
                     <span>Fetching commit history from GitHub...</span>
                   </div>
                 ) : selectedEntry.commits && selectedEntry.commits.length > 0 ? (
@@ -978,7 +980,7 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                     {selectedEntry.commits.map((commit) => (
                       <div
                         key={commit.sha}
-                        className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                        className="p-3 rounded-xl bg-[#FCFBF8] border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                       >
                         <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                           {commit.authorAvatar ? (
@@ -988,11 +990,11 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                               className="w-6 h-6 rounded-full object-cover shrink-0"
                             />
                           ) : (
-                            <GitCommit className="w-4 h-4 text-emerald-400 shrink-0" />
+                            <GitCommit className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
                           )}
                           <div className="min-w-0">
-                            <p className="text-slate-200 font-medium truncate">{commit.message}</p>
-                            <p className="text-[11px] text-slate-500">
+                            <p className="text-stone-900 font-medium truncate">{commit.message}</p>
+                            <p className="text-[11px] text-stone-500">
                               {commit.authorName} • {formatDate(commit.date)}
                             </p>
                           </div>
@@ -1001,16 +1003,16 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                           href={commit.html_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-mono text-[11px] px-2 py-1 rounded bg-slate-900 border border-slate-800 text-indigo-400 hover:text-indigo-300 inline-flex items-center gap-1 self-start sm:self-auto shrink-0"
+                          className="font-mono text-[11px] px-2 py-1 rounded bg-white border border-stone-200 text-teal-700 hover:text-teal-900 inline-flex items-center gap-1 self-start sm:self-auto shrink-0"
                         >
                           <span>{commit.sha.slice(0, 7)}</span>
-                          <ExternalLink className="w-2.5 h-2.5" />
+                          <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
                         </a>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-500">No commit history available for this file.</p>
+                  <p className="text-xs text-stone-500">No commit history available for this file.</p>
                 )}
               </div>
 

@@ -652,48 +652,48 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </ol>
 
               {/* Visual Studio Blueprint */}
-              <div className="lg:col-span-7 rounded-2xl bg-[#16181D] border border-stone-800 shadow-2xl overflow-hidden text-stone-100">
+              <div className="lg:col-span-7 rounded-2xl bg-[#F4F1EA] border border-stone-200 shadow-xl overflow-hidden text-stone-900">
                 {/* Studio Toolbar Mock */}
-                <div className="px-4 py-3 bg-[#1E2128] border-b border-stone-800 flex flex-wrap items-center justify-between gap-2">
+                <div className="px-4 py-3 bg-[#FCFBF8] border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-white">Dual-Pane Input Studio</span>
+                    <span className="text-xs font-bold text-stone-900">Dual-Pane Input Studio</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                     <span
-                      className={`px-2.5 py-1.5 rounded-lg border inline-flex items-center gap-1 font-medium transition ${
+                      className={`px-2.5 py-1.5 rounded-lg border inline-flex items-center gap-1 font-semibold transition ${
                         activeWorkflow.highlight === 'new'
-                          ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 ring-2 ring-emerald-400/40'
-                          : 'bg-stone-800 border-stone-700 text-stone-300'
+                          ? 'bg-teal-50 border-teal-500 text-teal-900 ring-2 ring-teal-500/30'
+                          : 'bg-white border-stone-200 text-stone-700'
                       }`}
                     >
-                      <Plus className="w-3 h-3 text-emerald-400" aria-hidden="true" />
+                      <Plus className="w-3 h-3 text-teal-700" aria-hidden="true" />
                       <span>New</span>
                     </span>
                     <span
-                      className={`px-2.5 py-1.5 rounded-lg border inline-flex items-center gap-1 font-medium transition ${
+                      className={`px-2.5 py-1.5 rounded-lg border inline-flex items-center gap-1 font-semibold transition ${
                         activeWorkflow.highlight === 'publish'
-                          ? 'bg-amber-500/20 border-amber-400 text-amber-200 ring-2 ring-amber-400/30'
-                          : 'bg-stone-800 border-stone-700 text-stone-300'
+                          ? 'bg-amber-100 border-amber-400 text-amber-950 ring-2 ring-amber-400/30'
+                          : 'bg-white border-stone-200 text-stone-700'
                       }`}
                     >
-                      <Save className="w-3 h-3 text-amber-400" aria-hidden="true" />
+                      <Save className="w-3 h-3 text-amber-700" aria-hidden="true" />
                       <span>Save Draft</span>
                     </span>
                     <span
-                      className={`px-2.5 py-1.5 rounded-lg border inline-flex items-center gap-1 font-medium transition ${
+                      className={`px-2.5 py-1.5 rounded-lg border inline-flex items-center gap-1 font-semibold transition ${
                         activeWorkflow.highlight === 'publish'
-                          ? 'bg-teal-500/20 border-teal-400 text-teal-200 ring-2 ring-teal-400/30'
-                          : 'bg-stone-800 border-stone-700 text-stone-300'
+                          ? 'bg-teal-50 border-teal-400 text-teal-900 ring-2 ring-teal-400/30'
+                          : 'bg-white border-stone-200 text-stone-700'
                       }`}
                     >
-                      <Globe className="w-3 h-3 text-teal-400" aria-hidden="true" />
+                      <Globe className="w-3 h-3 text-teal-700" aria-hidden="true" />
                       <span>Make Public</span>
                     </span>
                     <span
-                      className={`px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 font-semibold transition ${
+                      className={`px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 font-bold transition ${
                         activeWorkflow.highlight === 'publish'
-                          ? 'bg-teal-600 text-white ring-2 ring-teal-400/50'
-                          : 'bg-teal-700/90 text-white'
+                          ? 'bg-teal-700 text-white ring-2 ring-teal-500/40'
+                          : 'bg-teal-700 text-white'
                       }`}
                     >
                       <Send className="w-3 h-3" aria-hidden="true" />
@@ -708,23 +708,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div
                     className={`rounded-xl p-4 border transition ${
                       activeWorkflow.highlight === 'left'
-                        ? 'bg-teal-950/45 border-teal-400 ring-2 ring-teal-500/30'
-                        : 'bg-stone-900/80 border-stone-800'
+                        ? 'bg-white border-teal-600 ring-2 ring-teal-600/20 shadow-sm'
+                        : 'bg-white border-stone-200'
                     }`}
                   >
-                    <div className="flex items-center gap-2 pb-2.5 mb-3 border-b border-stone-800">
-                      <Sparkles className="w-4 h-4 text-teal-400" aria-hidden="true" />
+                    <div className="flex items-center gap-2 pb-2.5 mb-3 border-b border-stone-100">
+                      <Sparkles className="w-4 h-4 text-teal-700" aria-hidden="true" />
                       <div>
-                        <p className="text-xs font-bold text-white uppercase tracking-wider">
+                        <p className="text-xs font-bold text-teal-900 uppercase tracking-wider">
                           Left Pane
                         </p>
-                        <p className="text-[11px] text-stone-400">AI-Polished Post</p>
+                        <p className="text-[11px] text-stone-500">AI-Polished Post</p>
                       </div>
                     </div>
-                    <p className="text-xs text-stone-300 leading-relaxed">
+                    <p className="text-xs text-stone-700 leading-relaxed">
                       Paste your grammar-checked, structured post formatted for LinkedIn or X. Clean hooks, crisp takeaways, zero fluff.
                     </p>
-                    <div className="mt-4 pt-3 border-t border-stone-800 text-[11px] text-emerald-400 flex items-center gap-1.5">
+                    <div className="mt-4 pt-3 border-t border-stone-100 text-[11px] text-teal-700 font-medium flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Quick De-Cliché guardrail included</span>
                     </div>
@@ -734,35 +734,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div
                     className={`rounded-xl p-4 border transition ${
                       activeWorkflow.highlight === 'right'
-                        ? 'bg-amber-950/35 border-amber-400 ring-2 ring-amber-500/30'
-                        : 'bg-stone-900/80 border-stone-800'
+                        ? 'bg-[#fffdf7] border-amber-500 ring-2 ring-amber-400/30 shadow-sm'
+                        : 'bg-[#fffdf7] border-amber-200/90'
                     }`}
                   >
-                    <div className="flex items-center gap-2 pb-2.5 mb-3 border-b border-stone-800">
-                      <Brain className="w-4 h-4 text-amber-400" aria-hidden="true" />
+                    <div className="flex items-center gap-2 pb-2.5 mb-3 border-b border-amber-200/70">
+                      <Brain className="w-4 h-4 text-amber-700" aria-hidden="true" />
                       <div>
-                        <p className="text-xs font-bold text-amber-300 uppercase tracking-wider">
+                        <p className="text-xs font-bold text-amber-950 uppercase tracking-wider">
                           Right Pane
                         </p>
-                        <p className="text-[11px] text-stone-400">Original Human Thinking</p>
+                        <p className="text-[11px] text-amber-900/75">Original Human Thinking</p>
                       </div>
                     </div>
-                    <p className="text-xs font-mono text-amber-100/90 leading-relaxed">
+                    <p className="text-xs font-mono text-stone-800 leading-relaxed">
                       Write your raw draft, bullet notes, mind map outlines, voice memo snippets, and reference links—unedited and authentic.
                     </p>
-                    <div className="mt-4 pt-3 border-t border-stone-800 text-[11px] text-amber-300 flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                    <div className="mt-4 pt-3 border-t border-amber-200/70 text-[11px] text-amber-900 font-medium flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
                       <span>Saved as Markdown in your GitHub repo</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="px-4 sm:px-5 py-3 bg-[#111317] border-t border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-400">
+                <div className="px-4 sm:px-5 py-3 bg-[#FCFBF8] border-t border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-600">
                   <span>Export LinkedIn/X copy, PDF carousels, Original Thinking URLs, or 1-click post.</span>
                   <button
                     type="button"
                     onClick={onEnterStudio}
-                    className="text-teal-400 hover:text-teal-300 font-semibold inline-flex items-center gap-1"
+                    className="text-teal-700 hover:text-teal-800 font-bold inline-flex items-center gap-1"
                   >
                     <span>Open Studio</span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

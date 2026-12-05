@@ -229,22 +229,22 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-stone-950/60 backdrop-blur-sm animate-fadeIn"
       role="dialog"
       aria-modal="true"
       aria-labelledby="github-sync-modal-title"
     >
-      <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="w-full max-w-lg bg-white border border-stone-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Header */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200 flex items-center justify-between gap-2 bg-[#F4F1EA]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-2 rounded-xl bg-slate-800 border border-slate-700 text-white shrink-0">
+            <div className="p-2 rounded-xl bg-stone-900 text-white shrink-0">
               <GithubIcon className="w-5 h-5 text-amber-400" />
             </div>
             <div className="min-w-0">
-              <h3 id="github-sync-modal-title" className="font-bold text-sm sm:text-base text-white truncate">GitHub Account &amp; Repositories</h3>
-              <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+              <h3 id="github-sync-modal-title" className="font-bold text-sm sm:text-base text-stone-900 truncate">GitHub Account &amp; Repositories</h3>
+              <p className="text-[11px] sm:text-xs text-stone-600 truncate">
                 Connect your account and choose Private Drafts &amp; Public Share repos
               </p>
             </div>
@@ -253,43 +253,43 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close GitHub modal"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0"
+            className="p-1.5 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/70 transition shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Content */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
           {errorMessage && (
-            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
               <span>{errorMessage}</span>
             </div>
           )}
 
           {successMessage && (
-            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-teal-700" aria-hidden="true" />
               <span>{successMessage}</span>
             </div>
           )}
 
           {!githubUser ? (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-2">
-                <p className="font-semibold text-white flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <div className="p-4 rounded-xl bg-teal-50/70 border border-teal-200 text-xs text-stone-700 space-y-2">
+                <p className="font-bold text-stone-900 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-teal-700" aria-hidden="true" />
                   100% Client-Side &amp; Zero-Server Hosting
                 </p>
-                <p className="text-slate-400 leading-relaxed">
-                  Save drafts privately in your Private Drafts repo, then publish individual posts to a Public Repo to generate a zero-login shareable link. Your token stays only in your browser&apos;s <code className="text-amber-300">localStorage</code>.
+                <p className="text-stone-600 leading-relaxed">
+                  Save drafts privately in your Private Drafts repo, then publish individual posts to a Public Repo to generate a zero-login shareable link. Your token stays only in your browser&apos;s <code className="text-teal-800 bg-white px-1 py-0.5 rounded border border-teal-200">localStorage</code>.
                 </p>
               </div>
 
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label htmlFor="github-pat-input" className="text-xs font-semibold text-slate-300">
+                  <label htmlFor="github-pat-input" className="text-xs font-semibold text-stone-800">
                     GitHub Personal Access Token
                   </label>
                   <div className="flex items-center gap-3">
@@ -297,19 +297,19 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                       href="https://github.com/signup"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11px] text-slate-400 hover:text-white hover:underline flex items-center gap-1"
+                      className="text-[11px] text-stone-600 hover:text-stone-900 hover:underline flex items-center gap-1"
                     >
                       <span>Create GitHub account</span>
-                      <ArrowUpRight className="w-3 h-3" />
+                      <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
                     </a>
                     <a
                       href="https://github.com/settings/personal-access-tokens/new"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11px] text-amber-400 hover:underline flex items-center gap-1"
+                      className="text-[11px] font-semibold text-teal-700 hover:underline flex items-center gap-1"
                     >
                       <span>Generate Fine-Grained Token</span>
-                      <ArrowUpRight className="w-3 h-3" />
+                      <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
                     </a>
                   </div>
                 </div>
@@ -319,78 +319,81 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   placeholder="github_pat_... or ghp_..."
-                  className="w-full text-xs font-mono bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-amber-500"
+                  className="w-full text-xs font-mono bg-[#FCFBF8] border border-stone-300 rounded-xl px-3.5 py-2.5 text-stone-900 focus:outline-none focus:border-teal-600"
                 />
-                <div className="text-[11px] text-slate-400 space-y-1 bg-slate-950/50 p-2.5 rounded-lg border border-slate-800/60">
+                <div className="text-[11px] text-stone-600 space-y-1 bg-[#F4F1EA] p-3 rounded-xl border border-stone-200">
                   <p>
                     • Under <strong>Repository access</strong>: select both your private drafts repo and public posts repo (or All repositories).
                   </p>
                   <p>
-                    • Under <strong>Repository permissions</strong>: set <strong>Contents</strong> to <strong className="text-amber-300">Read and write</strong>.
+                    • Under <strong>Repository permissions</strong>: set <strong>Contents</strong> to <strong className="text-teal-800">Read and write</strong>.
                   </p>
                 </div>
               </div>
 
               <button
+                type="button"
                 onClick={() => handleValidate(token)}
                 disabled={loading || !token.trim()}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-white font-bold text-xs sm:text-sm shadow-md transition disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2"
               >
-                {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <GithubIcon className="w-4 h-4" />}
+                {loading ? <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" /> : <GithubIcon className="w-4 h-4" />}
                 <span>{loading ? 'Authenticating...' : 'Connect GitHub Account'}</span>
               </button>
             </div>
           ) : (
             <div className="space-y-4">
               {/* Connected User Card */}
-              <div className="p-3.5 sm:p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+              <div className="p-3.5 sm:p-4 rounded-xl bg-[#FCFBF8] border border-stone-200 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <img
                     src={githubUser.avatar_url}
                     alt={githubUser.name}
-                    className="w-10 h-10 rounded-full object-cover ring-2 ring-emerald-500/40 shrink-0"
+                    className="w-10 h-10 rounded-full object-cover ring-2 ring-teal-600/30 shrink-0"
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-bold text-sm text-white truncate">{githubUser.name}</span>
-                      <span className="text-xs text-slate-500">(@{githubUser.login})</span>
+                      <span className="font-bold text-sm text-stone-900 truncate">{githubUser.name}</span>
+                      <span className="text-xs text-stone-500">(@{githubUser.login})</span>
                     </div>
-                    <p className="text-[11px] text-slate-400 truncate">
+                    <p className="text-[11px] text-stone-500 truncate">
                       GitHub session active in browser
                     </p>
                   </div>
                 </div>
 
                 <button
+                  type="button"
                   onClick={handleDisconnect}
-                  className="text-xs text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg border border-red-500/20 hover:bg-red-500/10 transition shrink-0"
+                  className="text-xs font-semibold text-red-700 hover:text-red-800 px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 transition shrink-0"
                 >
                   Disconnect
                 </button>
               </div>
 
               {/* 1. PRIVATE DRAFTS REPOSITORY */}
-              <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
+              <div className="p-3.5 rounded-xl bg-[#FCFBF8] border border-stone-200 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-amber-400" />
+                  <label htmlFor="drafts-repo-select" className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
                     <span>Private Drafts Repository</span>
                   </label>
                   <button
                     type="button"
                     onClick={() => handleCreateRepo('drafts')}
                     disabled={loading}
-                    className="text-[11px] text-amber-400 hover:text-amber-300 font-semibold flex items-center gap-1"
+                    className="text-[11px] text-amber-700 hover:text-amber-900 font-bold flex items-center gap-1"
                   >
-                    <Plus className="w-3 h-3" />
+                    <Plus className="w-3 h-3" aria-hidden="true" />
                     <span>Create Private Repo</span>
                   </button>
                 </div>
 
                 <select
+                  id="drafts-repo-select"
                   value={draftsRepoFullName}
                   onChange={(e) => handleSelectDraftsRepo(e.target.value)}
-                  className="w-full text-xs bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
+                  className="w-full text-xs bg-white border border-stone-300 rounded-lg px-3 py-2 text-stone-900 focus:outline-none focus:border-teal-600"
                 >
                   {repos.length === 0 && <option value="">No repositories returned</option>}
                   {repos.map((r) => (
@@ -399,33 +402,34 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-stone-500">
                   Where work-in-progress drafts are saved privately via the &ldquo;Save&rdquo; button.
                 </p>
               </div>
 
               {/* 2. PUBLIC PUBLISHED REPOSITORY */}
-              <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
+              <div className="p-3.5 rounded-xl bg-[#FCFBF8] border border-stone-200 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-emerald-400" />
+                  <label htmlFor="public-repo-select" className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
+                    <Globe className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
                     <span>Public Published Repository (For Share Links)</span>
                   </label>
                   <button
                     type="button"
                     onClick={() => handleCreateRepo('public')}
                     disabled={loading}
-                    className="text-[11px] text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1"
+                    className="text-[11px] text-teal-700 hover:text-teal-900 font-bold flex items-center gap-1"
                   >
-                    <Plus className="w-3 h-3" />
+                    <Plus className="w-3 h-3" aria-hidden="true" />
                     <span>Create Public Repo</span>
                   </button>
                 </div>
 
                 <select
+                  id="public-repo-select"
                   value={publicRepoFullName}
                   onChange={(e) => handleSelectPublicRepo(e.target.value)}
-                  className="w-full text-xs bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full text-xs bg-white border border-stone-300 rounded-lg px-3 py-2 text-stone-900 focus:outline-none focus:border-teal-600"
                 >
                   <option value="">-- Select a Public Repository --</option>
                   {repos.map((r) => (
@@ -436,11 +440,11 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                 </select>
 
                 {selectedPublicRepoObj?.private && (
-                  <p className="text-[11px] text-amber-400">
+                  <p className="text-[11px] text-amber-800 font-medium">
                     Warning: Selected repo is private — unauthenticated readers will not be able to open public links to it.
                   </p>
                 )}
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-stone-500">
                   When you publish or create a share link, the post moves here so anyone can view it without logging in.
                 </p>
               </div>
@@ -450,34 +454,36 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowCustomRepoInput(!showCustomRepoInput)}
-                  className="text-[11px] text-slate-400 hover:text-indigo-400 transition flex items-center gap-1"
+                  className="text-[11px] font-medium text-stone-600 hover:text-teal-700 transition flex items-center gap-1"
                 >
-                  <FolderGit2 className="w-3 h-3" />
+                  <FolderGit2 className="w-3 h-3" aria-hidden="true" />
                   <span>{showCustomRepoInput ? 'Hide manual entry' : "Don't see a repo? Enter owner/repo manually"}</span>
                 </button>
 
                 {showCustomRepoInput && (
                   <div className="flex flex-col sm:flex-row gap-2">
                     <select
+                      aria-label="Target repository role"
                       value={customRepoTarget}
                       onChange={(e) => setCustomRepoTarget(e.target.value as 'drafts' | 'public')}
-                      className="text-xs bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200"
+                      className="text-xs bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-stone-800"
                     >
                       <option value="drafts">Drafts Repo</option>
                       <option value="public">Public Repo</option>
                     </select>
                     <input
+                      aria-label="Repository owner and name"
                       type="text"
                       value={customRepoInput}
                       onChange={(e) => setCustomRepoInput(e.target.value)}
                       placeholder="owner/repo-name"
-                      className="flex-1 text-xs font-mono bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:border-indigo-500"
+                      className="flex-1 text-xs font-mono bg-white border border-stone-300 rounded-lg px-3 py-1.5 text-stone-900 focus:outline-none focus:border-teal-600"
                     />
                     <button
                       type="button"
                       onClick={handleAddCustomRepo}
                       disabled={loading}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0"
+                      className="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shrink-0"
                     >
                       Use Repo
                     </button>
@@ -489,14 +495,14 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between gap-2 text-xs text-slate-400">
+        <div className="px-4 sm:px-6 py-3 border-t border-stone-200 bg-[#F4F1EA] flex items-center justify-between gap-2 text-xs text-stone-600">
           <span className="truncate">Use &ldquo;Save&rdquo; to save drafts or publish public links</span>
           <div className="flex items-center gap-2 shrink-0">
             {githubUser && onContinueToStudio ? (
               <button
                 type="button"
                 onClick={onContinueToStudio}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition"
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-teal-700 hover:bg-teal-800 text-white transition"
               >
                 Continue to Studio &rarr;
               </button>
@@ -504,7 +510,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-700 hover:text-stone-900 hover:bg-stone-200/70 transition"
               >
                 Done
               </button>

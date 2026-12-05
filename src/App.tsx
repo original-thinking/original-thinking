@@ -410,7 +410,7 @@ export const App: React.FC = () => {
           onEnterStudio={enterStudio}
         />
       ) : (
-        <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+        <div className="min-h-screen bg-[#FCFBF8] text-stone-900 flex flex-col font-sans">
           
           {/* Top Navigation */}
           <Navbar
@@ -426,31 +426,33 @@ export const App: React.FC = () => {
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
         
         {/* Workspace Mode Navigation Bar */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-slate-800">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3.5 border-b border-stone-200">
           
-          <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 bg-slate-900 border border-slate-800 rounded-xl w-full sm:w-auto">
+          <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 bg-[#F4F1EA] border border-stone-200 rounded-xl w-full sm:w-auto">
             <button
+              type="button"
               onClick={() => setActiveTab('editor')}
               className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition whitespace-nowrap ${
                 activeTab === 'editor'
-                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'text-stone-600 hover:text-stone-900'
               }`}
             >
-              <Edit3 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <Edit3 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
               <span className="sm:hidden">Studio</span>
               <span className="hidden sm:inline">Dual-Pane Input Studio</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveTab('simulator')}
               className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition whitespace-nowrap ${
                 activeTab === 'simulator'
-                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'text-stone-600 hover:text-stone-900'
               }`}
             >
-              <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
               <span className="sm:hidden">Simulator</span>
               <span className="hidden sm:inline">Live Post Simulator & Toggle</span>
             </button>
@@ -463,13 +465,13 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={handleClickNewDraft}
-                className="h-9 px-3 rounded-lg bg-slate-900 border border-slate-700/80 text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white inline-flex items-center gap-1.5 transition whitespace-nowrap"
+                className="min-h-[38px] px-3.5 rounded-xl bg-white border border-stone-200 text-xs font-semibold text-stone-800 hover:bg-[#F4F1EA] hover:border-stone-300 inline-flex items-center gap-1.5 transition whitespace-nowrap shadow-sm"
                 title="Create a new blank post"
               >
-                <Plus className="w-3.5 h-3.5 text-emerald-400" />
+                <Plus className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
                 <span>New</span>
               </button>
-              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 whitespace-nowrap shadow-xl z-40">
+              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
                 Create a new blank post
               </div>
             </div>
@@ -486,15 +488,15 @@ export const App: React.FC = () => {
                     ? 'Save or update draft in your Private GitHub Repo'
                     : 'No unsaved changes in editor'
                 }
-                className={`h-9 w-9 rounded-lg border inline-flex items-center justify-center transition ${
+                className={`min-h-[38px] min-w-[38px] px-2.5 rounded-xl border inline-flex items-center justify-center transition ${
                   hasUnsavedChanges
-                    ? 'bg-slate-900 border-amber-500/40 text-amber-400 hover:bg-amber-500/15 hover:text-amber-300'
-                    : 'bg-slate-900/50 border-slate-800 text-slate-600 cursor-not-allowed'
+                    ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100 shadow-sm'
+                    : 'bg-[#F4F1EA] border-stone-200 text-stone-400 cursor-not-allowed'
                 }`}
               >
-                <Save className="w-4 h-4" />
+                <Save className="w-4 h-4" aria-hidden="true" />
               </button>
-              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 whitespace-nowrap shadow-xl z-40">
+              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
                 {hasUnsavedChanges
                   ? 'Save: Commit draft to your Private GitHub Repo'
                   : 'Save: No unsaved changes in editor'}
@@ -512,16 +514,16 @@ export const App: React.FC = () => {
                     ? `Already made public (${currentPost.publishedRepo || 'Public Repo'})`
                     : 'Publish to Public GitHub Repo & create a zero-login shareable link'
                 }
-                className={`h-9 px-3.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition whitespace-nowrap ${
+                className={`min-h-[38px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition whitespace-nowrap ${
                   isAlreadyPublic
-                    ? 'bg-slate-900/50 border-slate-800 text-slate-500 cursor-not-allowed opacity-60'
-                    : 'bg-slate-900 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/15 hover:text-emerald-200'
+                    ? 'bg-[#F4F1EA] border-stone-200 text-stone-400 cursor-not-allowed'
+                    : 'bg-teal-50 border-teal-300 text-teal-900 hover:bg-teal-100/80 shadow-sm'
                 }`}
               >
-                <Globe className={`w-3.5 h-3.5 ${isAlreadyPublic ? 'text-slate-500' : 'text-emerald-400'}`} />
+                <Globe className={`w-3.5 h-3.5 ${isAlreadyPublic ? 'text-stone-400' : 'text-teal-700'}`} aria-hidden="true" />
                 <span>{isAlreadyPublic ? 'Made Public' : 'Make Public'}</span>
               </button>
-              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 whitespace-nowrap shadow-xl z-40">
+              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
                 {isAlreadyPublic
                   ? 'Already published to your Public GitHub Repo'
                   : 'Make Public: Move to Public Repo & create shareable link'}
@@ -535,11 +537,11 @@ export const App: React.FC = () => {
                 onClick={() => setIsExportOpen(true)}
                 aria-label="Copy and Export post"
                 title="Copy & Export: Copy formatted LinkedIn/X text, download PDF carousel, or copy embed code"
-                className="h-9 w-9 rounded-lg bg-slate-900 border border-slate-700/80 text-indigo-400 hover:bg-slate-800 hover:text-indigo-300 inline-flex items-center justify-center transition"
+                className="min-h-[38px] min-w-[38px] px-2.5 rounded-xl bg-white border border-stone-200 text-teal-700 hover:bg-[#F4F1EA] hover:border-stone-300 inline-flex items-center justify-center transition shadow-sm"
               >
-                <Share className="w-4 h-4" />
+                <Share className="w-4 h-4" aria-hidden="true" />
               </button>
-              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 whitespace-nowrap shadow-xl z-40">
+              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
                 Copy &amp; Export: Copy text, download PDF carousel, or get embed link
               </div>
             </div>
@@ -550,12 +552,12 @@ export const App: React.FC = () => {
                 type="button"
                 onClick={() => setIsPublishOpen(true)}
                 title="1-Click Post: Publish directly to connected LinkedIn & X accounts"
-                className="h-9 px-3.5 rounded-lg bg-gradient-to-r from-blue-600 via-indigo-600 to-amber-500 hover:from-blue-500 hover:to-amber-400 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-md shadow-indigo-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
+                className="min-h-[38px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm shadow-teal-900/15 transition whitespace-nowrap"
               >
-                <Send className="w-3.5 h-3.5 shrink-0" />
+                <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>1-Click Post</span>
               </button>
-              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 whitespace-nowrap shadow-xl z-40">
+              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
                 1-Click Post: Publish directly to LinkedIn &amp; X
               </div>
             </div>
@@ -584,7 +586,7 @@ export const App: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-900 bg-slate-950 py-4 px-4 text-center text-xs text-slate-500">
+      <footer className="border-t border-stone-200 bg-[#FCFBF8] py-4 px-4 text-center text-xs text-stone-500">
         <p>Original Thinking • Bridging AI-Polished Deliverables with Unfiltered Human Authenticity</p>
       </footer>
 
@@ -647,34 +649,39 @@ export const App: React.FC = () => {
 
       {/* Unsaved Changes Warning Modal when clicking New */}
       {showUnsavedNewConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/60 backdrop-blur-sm animate-fadeIn"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="unsaved-changes-title"
+        >
+          <div className="w-full max-w-md bg-white border border-stone-200 rounded-2xl shadow-2xl overflow-hidden">
             <div className="p-5 space-y-3">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 shrink-0">
-                  <AlertTriangle className="w-5 h-5" />
+                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 shrink-0">
+                  <AlertTriangle className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-bold text-white">Unsaved Changes</h3>
-                  <p className="text-xs text-slate-400">Your current editor content has not been saved.</p>
+                  <h3 id="unsaved-changes-title" className="text-sm sm:text-base font-bold text-stone-900">Unsaved Changes</h3>
+                  <p className="text-xs text-stone-500">Your current editor content has not been saved.</p>
                 </div>
               </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
+              <p className="text-xs text-stone-600 leading-relaxed">
                 Are you sure you want to start a new blank post? Any unsaved edits in the current editor will be lost.
               </p>
             </div>
-            <div className="px-5 py-3.5 bg-slate-950/60 border-t border-slate-800 flex items-center justify-end gap-2.5">
+            <div className="px-5 py-3.5 bg-[#F4F1EA] border-t border-stone-200 flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setShowUnsavedNewConfirm(false)}
-                className="h-9 px-3.5 rounded-lg bg-slate-800 hover:bg-slate-750 border border-slate-700 text-xs font-medium text-slate-200 transition"
+                className="min-h-[36px] px-3.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-xs font-semibold text-stone-700 transition"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={executeNewDraft}
-                className="h-9 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition"
+                className="min-h-[36px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold transition"
               >
                 Discard &amp; Start New
               </button>
