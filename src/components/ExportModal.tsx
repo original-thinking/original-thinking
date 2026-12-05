@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   X, Copy, Check, Download, FileText, Share2, Layers,
-  ExternalLink, Sparkles, Brain, HelpCircle, CheckCircle2
+  ExternalLink, Sparkles, CheckCircle2, Globe, Link2
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PostData, ArtifactRecord } from '../types';
@@ -17,9 +17,16 @@ interface ExportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onRecordArtifact?: (artifact: ArtifactRecord) => void;
+  onOpenPublishLink?: () => void;
 }
 
-export const ExportModal: React.FC<ExportModalProps> = ({ post, isOpen, onClose, onRecordArtifact }) => {
+export const ExportModal: React.FC<ExportModalProps> = ({
+  post,
+  isOpen,
+  onClose,
+  onRecordArtifact,
+  onOpenPublishLink,
+}) => {
   const [activeTab, setActiveTab] = useState<'linkedin' | 'x' | 'pdf' | 'embed'>('linkedin');
   const [includeFold, setIncludeFold] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -283,11 +290,63 @@ export const ExportModal: React.FC<ExportModalProps> = ({ post, isOpen, onClose,
             </div>
           )}
 
-          {/* TAB 4: INTERACTIVE EMBED */}
+          {/* TAB 4: INTERACTIVE EMBED & PUBLIC SHARE LINK */}
           {activeTab === 'embed' && (
-            <div className="space-y-3">
+            <div className="space-y-4">
+              {/* Public GitHub Share Link Box */}
+              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                    <Globe className="w-4 h-4" />
+                    Public Shareable Reader Link (Zero-Login)
+                  </span>
+                </div>
+                {post.publicShareUrl ? (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      readOnly
+                      value={post.publicShareUrl}
+                      className="flex-1 text-xs font-mono bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-200 focus:outline-none min-w-0"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(post.publicShareUrl!);
+                        setCopiedKey('public-share-url');
+                        triggerConfetti();
+                        setTimeout(() => setCopiedKey(null), 2500);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1 shrink-0"
+                    >
+                      {copiedKey === 'public-share-url' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedKey === 'public-share-url' ? 'Copied!' : 'Copy'}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <p className="text-xs text-slate-300">
+                      Publish this post to your Public GitHub Repo to generate a shareable link readers can open without logging in.
+                    </p>
+                    {onOpenPublishLink && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenPublishLink();
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+                      >
+                        <Link2 className="w-3.5 h-3.5" />
+                        <span>Create Public Link</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <p className="text-xs text-slate-400">
-                Embed this responsive dual-layer card on your blog (Substack, Medium, Ghost, Webflow) so readers can toggle between polished and raw:
+                Or embed this responsive dual-layer card on your blog (Substack, Medium, Ghost, Webflow) so readers can toggle between polished and raw:
               </p>
               <div className="relative">
                 <textarea

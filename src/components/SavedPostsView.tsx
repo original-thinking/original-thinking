@@ -2,13 +2,15 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   ArrowLeft, FolderGit2, RefreshCw, Search, Calendar, Clock,
   Sparkles, Brain, FileText, Share2, Send, GitCommit, ExternalLink,
-  Trash2, Edit3, CheckCircle2, AlertCircle, Loader2, Layers
+  Trash2, Edit3, CheckCircle2, AlertCircle, Loader2, Layers, Globe, Copy, Check, Link2
 } from 'lucide-react';
 import { PostData, GitCommitRecord } from '../types';
 import {
   GitHubUser, GitHubRepo, GitHubSavedFile,
   listUserRepos, getRepoInfo, getRepoBranchStatus, listPostsFromGitHubRepo,
-  loadPostFromGitHubRepoWithBranch, listFileCommits, deletePostFromGitHubRepo
+  loadPostFromGitHubRepoWithBranch, listFileCommits, deletePostFromGitHubRepo,
+  getStoredDraftsRepo, getStoredPublicRepo, parseOwnerAndRepo,
+  publishDraftToPublicRepo, buildShareablePostUrl
 } from '../services/githubStorage';
 
 interface SavedPostsViewProps {
@@ -55,8 +57,10 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
 }) => {
   const [token] = useState<string>(() => localStorage.getItem('ot_gh_token') || '');
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
+  const draftsRepo = getStoredDraftsRepo();
+  const publicRepo = getStoredPublicRepo();
   const [selectedRepoFullName, setSelectedRepoFullName] = useState<string>(
-    () => localStorage.getItem('ot_gh_repo') || ''
+    () => getStoredDraftsRepo() || getStoredPublicRepo() || ''
   );
   const [resolvedBranch, setResolvedBranch] = useState<string>('main');
 
@@ -65,58 +69,55 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [listLoading, setListLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+  const [publishingPath, setPublishingPath] = useState<string | null>(null);
+  const [copiedShareUrl, setCopiedShareUrl] = useState(false);
   const [contentViewMode, setContentViewMode] = useState<'polished' | 'raw' | 'split'>('split');
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
-
-  const parseOwnerAndRepo = (fullName: string): { owner: string; repo: string } | null => {
-    if (!fullName) return null;
-    if (fullName.includes('/')) {
-      const [owner, repo] = fullName.split('/');
-      if (owner && repo) return { owner, repo };
-    }
-    return { owner: githubUser.login, repo: fullName };
-  };
 
   // Load accessible repositories when view opens
   useEffect(() => {
     if (!isOpen || !token) return;
 
     let cancelled = false;
+    setSuccessMsg('');
     (async () => {
       try {
         const fetchedRepos = await listUserRepos(token);
         if (cancelled) return;
-        setRepos(fetchedRepos);
+        let working = [...fetchedRepos];
 
-        const stored = localStorage.getItem('ot_gh_repo');
-        const matched = stored
-          ? fetchedRepos.find((r) => r.full_name === stored || r.name === stored)
-          : undefined;
-
-        if (matched) {
-          setSelectedRepoFullName(matched.full_name);
-        } else if (stored && stored.includes('/')) {
-          const parts = parseOwnerAndRepo(stored);
+        const ensureStored = async (stored: string) => {
+          if (!stored) return '';
+          const matched = working.find((r) => r.full_name === stored || r.name === stored);
+          if (matched) return matched.full_name;
+          const parts = parseOwnerAndRepo(stored, githubUser.login);
           if (parts) {
             try {
               const direct = await getRepoInfo(token, parts.owner, parts.repo);
-              if (!cancelled) {
-                setRepos((prev) => [direct, ...prev.filter((r) => r.id !== direct.id)]);
-                setSelectedRepoFullName(direct.full_name);
-              }
+              working = [direct, ...working.filter((r) => r.id !== direct.id)];
+              return direct.full_name;
             } catch {
-              if (!cancelled && fetchedRepos.length > 0) {
-                setSelectedRepoFullName(fetchedRepos[0].full_name);
-              }
+              return '';
             }
           }
-        } else if (fetchedRepos.length > 0) {
-          const preferred = fetchedRepos.find(
+          return '';
+        };
+
+        const resolvedDrafts = await ensureStored(getStoredDraftsRepo());
+        const resolvedPublic = await ensureStored(getStoredPublicRepo());
+        if (cancelled) return;
+        setRepos(working);
+
+        if (resolvedDrafts) {
+          setSelectedRepoFullName(resolvedDrafts);
+        } else if (resolvedPublic) {
+          setSelectedRepoFullName(resolvedPublic);
+        } else if (working.length > 0) {
+          const preferred = working.find(
             (r) => r.name.toLowerCase().includes('thinking') || r.name.toLowerCase().includes('posts')
           );
-          const chosen = (preferred || fetchedRepos[0]).full_name;
-          setSelectedRepoFullName(chosen);
-          localStorage.setItem('ot_gh_repo', chosen);
+          setSelectedRepoFullName((preferred || working[0]).full_name);
         }
       } catch (err: any) {
         if (!cancelled) setErrorMsg(err.message || 'Failed to load repositories');
@@ -130,7 +131,7 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
 
   // Load post index + auto-load last 10 posts whenever selected repo changes
   const fetchAllPostsIndex = async () => {
-    const target = parseOwnerAndRepo(selectedRepoFullName);
+    const target = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
     if (!token || !target) return;
 
     setListLoading(true);
@@ -223,7 +224,7 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
   // Fetch Git commit history when selecting a post
   useEffect(() => {
     if (!isOpen || !selectedFilePath || !token) return;
-    const target = parseOwnerAndRepo(selectedRepoFullName);
+    const target = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
     if (!target) return;
 
     const currentEntry = entries.find((e) => e.file.path === selectedFilePath);
@@ -263,7 +264,7 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
 
     if (entry.post || entry.loading) return;
 
-    const target = parseOwnerAndRepo(selectedRepoFullName);
+    const target = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
     if (!target || !token) return;
 
     setEntries((prev) =>
@@ -297,7 +298,7 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
   };
 
   const handleDelete = async (entry: LoadedPostEntry) => {
-    const target = parseOwnerAndRepo(selectedRepoFullName);
+    const target = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
     if (!target || !token) return;
     if (!confirm(`Delete "${entry.post?.title || entry.file.name}" from ${selectedRepoFullName}?`)) {
       return;
@@ -322,6 +323,74 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to delete post');
     }
+  };
+
+  const handlePublishAndCreateLink = async (entry: LoadedPostEntry) => {
+    if (!entry.post || !token) return;
+    const publicTarget = parseOwnerAndRepo(publicRepo, githubUser.login);
+    if (!publicTarget) {
+      setErrorMsg('Please configure a Public Published Repository in GitHub Account settings first.');
+      return;
+    }
+    const privateTarget = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
+
+    setPublishingPath(entry.file.path);
+    setErrorMsg('');
+    setSuccessMsg('');
+
+    try {
+      const result = await publishDraftToPublicRepo({
+        token,
+        publicOwner: publicTarget.owner,
+        publicRepo: publicTarget.repo,
+        post: entry.post,
+        slug: entry.post.id || entry.file.id,
+        privateOwner: privateTarget?.owner,
+        privateRepo: privateTarget?.repo,
+        sourcePrivateSlug: entry.file.id,
+        removeFromPrivate: Boolean(privateTarget && `${privateTarget.owner}/${privateTarget.repo}` !== `${publicTarget.owner}/${publicTarget.repo}`),
+      });
+
+      if (result.removedFromPrivate) {
+        // Switch view or update entries list
+        setSuccessMsg(`Moved to ${publicTarget.owner}/${publicTarget.repo} & created public link!`);
+        setEntries((prev) => {
+          const remaining = prev.filter((e) => e.file.path !== entry.file.path);
+          if (selectedFilePath === entry.file.path) {
+            setSelectedFilePath(remaining[0]?.file.path || null);
+          }
+          return remaining;
+        });
+      } else {
+        setSuccessMsg(`Published to ${publicTarget.owner}/${publicTarget.repo} & created public link!`);
+        setEntries((prev) =>
+          prev.map((e) =>
+            e.file.path === entry.file.path && e.post
+              ? {
+                  ...e,
+                  post: {
+                    ...e.post,
+                    publishedRepo: `${publicTarget.owner}/${publicTarget.repo}`,
+                    publicShareUrl: result.shareUrl,
+                  },
+                }
+              : e
+          )
+        );
+      }
+
+      navigator.clipboard.writeText(result.shareUrl).catch(() => {});
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to publish post to public repository');
+    } finally {
+      setPublishingPath(null);
+    }
+  };
+
+  const handleCopyShareUrl = (url: string) => {
+    navigator.clipboard.writeText(url);
+    setCopiedShareUrl(true);
+    setTimeout(() => setCopiedShareUrl(false), 2000);
   };
 
   const filteredEntries = useMemo(() => {
@@ -380,15 +449,27 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
             value={selectedRepoFullName}
             onChange={(e) => {
               setSelectedRepoFullName(e.target.value);
-              localStorage.setItem('ot_gh_repo', e.target.value);
+              setSuccessMsg('');
             }}
-            className="h-9 text-xs bg-slate-950 border border-slate-700 rounded-lg px-2.5 text-amber-300 font-medium focus:outline-none focus:border-amber-500 flex-1 sm:flex-initial max-w-[240px]"
+            className="h-9 text-xs bg-slate-950 border border-slate-700 rounded-lg px-2.5 text-amber-300 font-medium focus:outline-none focus:border-amber-500 flex-1 sm:flex-initial max-w-[260px]"
           >
-            {repos.map((r) => (
-              <option key={r.id} value={r.full_name}>
-                {r.full_name} {r.private ? '(Private)' : '(Public)'}
-              </option>
-            ))}
+            {repos.map((r) => {
+              const roleTag =
+                r.full_name === draftsRepo && r.full_name === publicRepo
+                  ? '[Drafts & Public]'
+                  : r.full_name === draftsRepo
+                  ? '[Drafts]'
+                  : r.full_name === publicRepo
+                  ? '[Published]'
+                  : r.private
+                  ? '(Private)'
+                  : '(Public)';
+              return (
+                <option key={r.id} value={r.full_name}>
+                  {roleTag} {r.full_name}
+                </option>
+              );
+            })}
           </select>
 
           <button
@@ -404,11 +485,18 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
         </div>
       </header>
 
-      {/* Error Banner */}
+      {/* Status Banners */}
       {errorMsg && (
         <div className="px-4 sm:px-6 py-2.5 bg-red-500/10 border-b border-red-500/20 text-red-300 text-xs flex items-center gap-2 shrink-0">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {successMsg && (
+        <div className="px-4 sm:px-6 py-2.5 bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-300 text-xs flex items-center gap-2 shrink-0">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{successMsg}</span>
         </div>
       )}
 
@@ -586,7 +674,23 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {publicRepo && selectedRepoFullName !== publicRepo && (
+                    <button
+                      type="button"
+                      disabled={publishingPath === selectedEntry.file.path}
+                      onClick={() => handlePublishAndCreateLink(selectedEntry)}
+                      className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50"
+                      title={`Move to ${publicRepo} and create public share link`}
+                    >
+                      {publishingPath === selectedEntry.file.path ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Globe className="w-3.5 h-3.5" />
+                      )}
+                      <span>Publish &amp; Create Link</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -609,6 +713,51 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                   </button>
                 </div>
               </div>
+
+              {/* PUBLIC SHARE LINK BANNER (if in public repo or has publicShareUrl) */}
+              {(() => {
+                const currentRepoObj = repos.find((r) => r.full_name === selectedRepoFullName);
+                const ownerRepo = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
+                const isViewingPublic = currentRepoObj ? !currentRepoObj.private : selectedRepoFullName === publicRepo;
+                const shareUrl =
+                  selectedEntry.post.publicShareUrl ||
+                  (isViewingPublic && ownerRepo
+                    ? buildShareablePostUrl(ownerRepo.owner, ownerRepo.repo, selectedEntry.file.id, resolvedBranch)
+                    : '');
+
+                if (!shareUrl) return null;
+
+                return (
+                  <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                        <Link2 className="w-4 h-4" />
+                        <span>Public Shareable Link (Anyone can open without signing in)</span>
+                      </p>
+                      <p className="text-xs font-mono text-slate-200 truncate">{shareUrl}</p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyShareUrl(shareUrl)}
+                        className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                      >
+                        {copiedShareUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedShareUrl ? 'Copied!' : 'Copy Link'}</span>
+                      </button>
+                      <a
+                        href={shareUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="h-8 px-3 rounded-lg bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
+                      >
+                        <span>Open</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* METADATA SUMMARY GRID */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

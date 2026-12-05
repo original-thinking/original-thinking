@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
 import {
   X, Send, CheckCircle2, AlertCircle, ExternalLink, RefreshCw,
-  Sparkles, Brain, ShieldCheck, FileText, MessageSquare, Layers
+  ShieldCheck, FileText, MessageSquare, Layers, Globe, Link2, Copy, Check
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PostData, AuthStatus, SocialPublishRecord, ArtifactRecord } from '../types';
 import { generateLinkedInText, generateXThread } from '../utils/formatters';
+import {
+  GitHubUser, getStoredDraftsRepo, getStoredPublicRepo,
+  parseOwnerAndRepo, publishDraftToPublicRepo
+} from '../services/githubStorage';
 
 interface PublishModalProps {
   post: PostData;
@@ -16,6 +20,8 @@ interface PublishModalProps {
   onDisconnect: (platform: 'linkedin' | 'x') => Promise<void>;
   onRecordSocialPublish?: (record: SocialPublishRecord) => void;
   onRecordArtifact?: (artifact: ArtifactRecord) => void;
+  githubUser?: GitHubUser | null;
+  onUpdatePost?: (updated: Partial<PostData>) => void;
 }
 
 export const PublishModal: React.FC<PublishModalProps> = ({
@@ -27,20 +33,31 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   onDisconnect,
   onRecordSocialPublish,
   onRecordArtifact,
+  githubUser,
+  onUpdatePost,
 }) => {
   const [targetLinkedIn, setTargetLinkedIn] = useState(true);
   const [targetX, setTargetX] = useState(true);
   const [linkedinFormat, setLinkedinFormat] = useState<'carousel' | 'text'>('carousel');
   const [xFormat, setXFormat] = useState<'thread' | 'single'>('thread');
+  const [alsoPublishPublicLink, setAlsoPublishPublicLink] = useState(true);
+  const [copiedShareUrl, setCopiedShareUrl] = useState(false);
 
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState<string>('');
+  const [publishError, setPublishError] = useState<string>('');
   const [results, setResults] = useState<{
     linkedin?: { postUrl: string; message: string };
     x?: { postUrl: string; message: string };
+    shareUrl?: string;
+    movedFromPrivate?: boolean;
   } | null>(null);
 
   if (!isOpen) return null;
+
+  const publicRepoFullName = getStoredPublicRepo();
+  const draftsRepoFullName = getStoredDraftsRepo();
+  const canPublishPublicLink = Boolean(githubUser && publicRepoFullName);
 
   const triggerConfetti = () => {
     confetti({
@@ -53,15 +70,57 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   const handlePublish = async () => {
     setIsPublishing(true);
     setResults(null);
+    setPublishError('');
 
-    const linkedInText = generateLinkedInText(post, linkedinFormat === 'text');
-    const xThread = generateXThread(post);
+    let generatedShareUrl = post.publicShareUrl;
+    let movedFromPrivate = false;
 
     try {
       const publishResults: {
         linkedin?: { postUrl: string; message: string };
         x?: { postUrl: string; message: string };
+        shareUrl?: string;
+        movedFromPrivate?: boolean;
       } = {};
+
+      // 0. Publish to Public GitHub Repo first if enabled so link can be shared
+      if (canPublishPublicLink && alsoPublishPublicLink && githubUser) {
+        const token = localStorage.getItem('ot_gh_token') || '';
+        const publicTarget = parseOwnerAndRepo(publicRepoFullName, githubUser.login);
+        const privateTarget = parseOwnerAndRepo(draftsRepoFullName, githubUser.login);
+
+        if (token && publicTarget) {
+          setPublishProgress(`Publishing post to ${publicRepoFullName} & creating share link...`);
+          const pubRes = await publishDraftToPublicRepo({
+            token,
+            publicOwner: publicTarget.owner,
+            publicRepo: publicTarget.repo,
+            post,
+            privateOwner: privateTarget?.owner,
+            privateRepo: privateTarget?.repo,
+            sourcePrivateSlug: post.id,
+            removeFromPrivate: Boolean(
+              privateTarget && `${privateTarget.owner}/${privateTarget.repo}` !== `${publicTarget.owner}/${publicTarget.repo}`
+            ),
+          });
+          generatedShareUrl = pubRes.shareUrl;
+          movedFromPrivate = pubRes.removedFromPrivate;
+          publishResults.shareUrl = pubRes.shareUrl;
+          publishResults.movedFromPrivate = pubRes.removedFromPrivate;
+          onUpdatePost?.({
+            id: pubRes.slug,
+            savedAt: new Date().toISOString(),
+            publishedRepo: publicRepoFullName,
+            publicShareUrl: pubRes.shareUrl,
+          });
+        }
+      }
+
+      const linkedInBase = generateLinkedInText(post, linkedinFormat === 'text');
+      const linkedInText = generatedShareUrl
+        ? `${linkedInBase}\n\n🔍 Toggle between Polished & Raw Human Thinking:\n${generatedShareUrl}`
+        : linkedInBase;
+      const xThread = generateXThread(post);
 
       // 1. Publish to LinkedIn
       if (targetLinkedIn && authStatus.linkedin.connected) {
@@ -146,8 +205,9 @@ export const PublishModal: React.FC<PublishModalProps> = ({
 
       setResults(publishResults);
       triggerConfetti();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Publishing error:', err);
+      setPublishError(err?.message || 'Publishing failed. Please check your configuration.');
     } finally {
       setIsPublishing(false);
       setPublishProgress('');
@@ -428,14 +488,79 @@ export const PublishModal: React.FC<PublishModalProps> = ({
               </div>
             </div>
 
+            {/* Public GitHub Repo Share Link Option */}
+            <div className={`p-4 rounded-xl border transition ${
+              canPublishPublicLink && alsoPublishPublicLink
+                ? 'bg-emerald-500/10 border-emerald-500/40'
+                : 'bg-slate-950/50 border-slate-800/80'
+            }`}>
+              <div className="flex items-start justify-between gap-2">
+                <label className="flex items-start gap-2 text-xs font-semibold text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={canPublishPublicLink && alsoPublishPublicLink}
+                    disabled={!canPublishPublicLink}
+                    onChange={(e) => setAlsoPublishPublicLink(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 bg-slate-800 border-slate-700"
+                  />
+                  <div>
+                    <span className="flex items-center gap-1.5">
+                      <Globe className="w-3.5 h-3.5 text-emerald-400" />
+                      Move to Public Repo &amp; Create Shareable Link
+                    </span>
+                    <p className="text-[11px] font-normal text-slate-400 mt-0.5">
+                      {canPublishPublicLink
+                        ? `Publishes to ${publicRepoFullName} so anyone can click and toggle between Polished & Raw without logging in.`
+                        : 'Configure a Public Published Repo in your GitHub Account bubble to enable zero-login share links.'}
+                    </p>
+                  </div>
+                </label>
+              </div>
+            </div>
+
           </div>
+
+          {publishError && (
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{publishError}</span>
+            </div>
+          )}
 
           {/* Results Feedback Card */}
           {results && (
-            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs space-y-2 animate-fadeIn">
+            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs space-y-2.5 animate-fadeIn">
               <p className="font-bold flex items-center gap-1.5 text-emerald-300">
                 <CheckCircle2 className="w-4 h-4" /> Published Successfully!
               </p>
+              {results.shareUrl && (
+                <div className="p-2.5 rounded-lg bg-slate-950 border border-emerald-500/30 space-y-1.5">
+                  <p className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1">
+                    <Link2 className="w-3.5 h-3.5" />
+                    Public Share Link {results.movedFromPrivate ? '(Moved from Private Drafts)' : ''}:
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      readOnly
+                      value={results.shareUrl}
+                      className="flex-1 text-[11px] font-mono bg-slate-900 border border-slate-800 rounded px-2 py-1 text-slate-200 min-w-0"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(results.shareUrl!);
+                        setCopiedShareUrl(true);
+                        setTimeout(() => setCopiedShareUrl(false), 2000);
+                      }}
+                      className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0"
+                    >
+                      {copiedShareUrl ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                      <span>{copiedShareUrl ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="space-y-1.5 pt-1">
                 {results.linkedin && (
                   <div className="flex items-center justify-between">
@@ -491,7 +616,8 @@ export const PublishModal: React.FC<PublishModalProps> = ({
             disabled={
               isPublishing ||
               ((!targetLinkedIn || !authStatus.linkedin.connected) &&
-                (!targetX || !authStatus.x.connected))
+                (!targetX || !authStatus.x.connected) &&
+                !(canPublishPublicLink && alsoPublishPublicLink))
             }
             className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-amber-500 hover:from-blue-500 hover:to-amber-400 text-white font-bold text-xs sm:text-sm shadow-lg shadow-indigo-600/20 disabled:opacity-50 disabled:cursor-not-allowed transition hover:scale-[1.02] active:scale-[0.98]"
           >

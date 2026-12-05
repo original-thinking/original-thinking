@@ -34,6 +34,8 @@ export interface PostData {
   tags: string[];
   createdAt?: string;
   savedAt?: string;
+  publishedRepo?: string;
+  publicShareUrl?: string;
   artifactsGenerated?: ArtifactRecord[];
   socialPosts?: SocialPublishRecord[];
 }

@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import {
   X, FolderGit2, RefreshCw, CheckCircle2,
-  AlertCircle, Plus, ArrowUpRight, ShieldCheck, Lock
+  AlertCircle, Plus, ArrowUpRight, ShieldCheck, Lock, Globe
 } from 'lucide-react';
 import { GithubIcon } from './icons/GithubIcon';
 import confetti from 'canvas-confetti';
 import {
   GitHubUser, GitHubRepo,
-  validateGitHubToken, listUserRepos, getRepoInfo, createPostsRepository
+  validateGitHubToken, listUserRepos, getRepoInfo, createPostsRepository,
+  getStoredDraftsRepo, setStoredDraftsRepo, getStoredPublicRepo, setStoredPublicRepo,
+  parseOwnerAndRepo
 } from '../services/githubStorage';
 
 interface GitHubSyncModalProps {
@@ -27,12 +29,12 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
 }) => {
   const [token, setToken] = useState<string>(() => localStorage.getItem('ot_gh_token') || '');
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
-  const [selectedRepoFullName, setSelectedRepoFullName] = useState<string>(
-    () => localStorage.getItem('ot_gh_repo') || ''
-  );
+  const [draftsRepoFullName, setDraftsRepoFullName] = useState<string>(() => getStoredDraftsRepo());
+  const [publicRepoFullName, setPublicRepoFullName] = useState<string>(() => getStoredPublicRepo());
+
   const [customRepoInput, setCustomRepoInput] = useState('');
+  const [customRepoTarget, setCustomRepoTarget] = useState<'drafts' | 'public'>('drafts');
   const [showCustomRepoInput, setShowCustomRepoInput] = useState(false);
-  const [createPrivateRepo, setCreatePrivateRepo] = useState(true);
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -42,6 +44,8 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
     if (isOpen) {
       setErrorMessage('');
       setSuccessMessage('');
+      setDraftsRepoFullName(getStoredDraftsRepo());
+      setPublicRepoFullName(getStoredPublicRepo());
     }
   }, [isOpen]);
 
@@ -51,20 +55,58 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
     }
   }, [isOpen]);
 
-  const parseOwnerAndRepo = (fullName: string): { owner: string; repo: string } | null => {
-    if (!fullName) return null;
-    if (fullName.includes('/')) {
-      const [owner, repo] = fullName.split('/');
-      if (owner && repo) return { owner, repo };
-    }
-    if (githubUser?.login) {
-      return { owner: githubUser.login, repo: fullName };
-    }
-    return null;
-  };
-
   const triggerConfetti = () => {
     confetti({ particleCount: 50, spread: 60, origin: { y: 0.7 } });
+  };
+
+  const resolveInitialRepos = async (tok: string, fetchedRepos: GitHubRepo[], login: string) => {
+    let workingRepos = [...fetchedRepos];
+
+    const ensureRepoInList = async (stored: string): Promise<string> => {
+      if (!stored) return '';
+      const matched = workingRepos.find((r) => r.full_name === stored || r.name === stored);
+      if (matched) return matched.full_name;
+      const parts = parseOwnerAndRepo(stored, login);
+      if (parts) {
+        try {
+          const direct = await getRepoInfo(tok, parts.owner, parts.repo);
+          workingRepos = [direct, ...workingRepos.filter((p) => p.id !== direct.id)];
+          return direct.full_name;
+        } catch {
+          return '';
+        }
+      }
+      return '';
+    };
+
+    const storedDrafts = await ensureRepoInList(getStoredDraftsRepo());
+    if (storedDrafts) {
+      setDraftsRepoFullName(storedDrafts);
+      setStoredDraftsRepo(storedDrafts);
+    } else if (workingRepos.length > 0) {
+      const preferredPrivate =
+        workingRepos.find((r) => r.private && (r.name.includes('draft') || r.name.includes('thinking'))) ||
+        workingRepos.find((r) => r.private) ||
+        workingRepos[0];
+      setDraftsRepoFullName(preferredPrivate.full_name);
+      setStoredDraftsRepo(preferredPrivate.full_name);
+    }
+
+    const storedPublic = await ensureRepoInList(getStoredPublicRepo());
+    if (storedPublic) {
+      setPublicRepoFullName(storedPublic);
+      setStoredPublicRepo(storedPublic);
+    } else {
+      const preferredPublic =
+        workingRepos.find((r) => !r.private && (r.name.includes('post') || r.name.includes('thinking'))) ||
+        workingRepos.find((r) => !r.private);
+      if (preferredPublic) {
+        setPublicRepoFullName(preferredPublic.full_name);
+        setStoredPublicRepo(preferredPublic.full_name);
+      }
+    }
+
+    setRepos(workingRepos);
   };
 
   const handleValidate = async (tok: string) => {
@@ -77,38 +119,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
       onUserConnected(u);
 
       const r = await listUserRepos(tok.trim());
-      setRepos(r);
-
-      const storedRepo = localStorage.getItem('ot_gh_repo');
-      const matchedStored = storedRepo
-        ? r.find((repo) => repo.full_name === storedRepo || repo.name === storedRepo)
-        : undefined;
-
-      if (matchedStored) {
-        setSelectedRepoFullName(matchedStored.full_name);
-        localStorage.setItem('ot_gh_repo', matchedStored.full_name);
-      } else if (storedRepo && storedRepo.includes('/')) {
-        const parts = parseOwnerAndRepo(storedRepo);
-        if (parts) {
-          try {
-            const directRepo = await getRepoInfo(tok.trim(), parts.owner, parts.repo);
-            setRepos((prev) => [directRepo, ...prev.filter((p) => p.id !== directRepo.id)]);
-            setSelectedRepoFullName(directRepo.full_name);
-          } catch {
-            if (r.length > 0) {
-              setSelectedRepoFullName(r[0].full_name);
-              localStorage.setItem('ot_gh_repo', r[0].full_name);
-            }
-          }
-        }
-      } else if (r.length > 0) {
-        const matching = r.find(
-          (repo) => repo.name.toLowerCase().includes('thinking') || repo.name.toLowerCase().includes('posts')
-        );
-        const chosen = matching ? matching.full_name : r[0].full_name;
-        setSelectedRepoFullName(chosen);
-        localStorage.setItem('ot_gh_repo', chosen);
-      }
+      await resolveInitialRepos(tok.trim(), r, u.login);
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to authenticate with GitHub');
       onUserDisconnected();
@@ -119,25 +130,34 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
 
   const handleDisconnect = () => {
     setRepos([]);
-    setSelectedRepoFullName('');
+    setDraftsRepoFullName('');
+    setPublicRepoFullName('');
     setToken('');
     setSuccessMessage('');
     setErrorMessage('');
     localStorage.removeItem('ot_gh_token');
-    localStorage.removeItem('ot_gh_repo');
+    setStoredDraftsRepo('');
+    setStoredPublicRepo('');
     onUserDisconnected();
   };
 
-  const handleSelectRepo = (fullName: string) => {
-    setSelectedRepoFullName(fullName);
-    localStorage.setItem('ot_gh_repo', fullName);
+  const handleSelectDraftsRepo = (fullName: string) => {
+    setDraftsRepoFullName(fullName);
+    setStoredDraftsRepo(fullName);
     setErrorMessage('');
-    setSuccessMessage(`Active repository set to ${fullName}`);
+    setSuccessMessage(`Private Drafts repo set to ${fullName}`);
+  };
+
+  const handleSelectPublicRepo = (fullName: string) => {
+    setPublicRepoFullName(fullName);
+    setStoredPublicRepo(fullName);
+    setErrorMessage('');
+    setSuccessMessage(fullName ? `Public Published repo set to ${fullName}` : 'Cleared Public Published repo');
   };
 
   const handleAddCustomRepo = async () => {
     const trimmed = customRepoInput.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '');
-    const parts = parseOwnerAndRepo(trimmed);
+    const parts = parseOwnerAndRepo(trimmed, githubUser?.login);
     if (!parts || !token) {
       setErrorMessage('Enter repository as owner/repo-name (e.g. krishnakumar4a4/my-posts)');
       return;
@@ -147,11 +167,16 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
     try {
       const repoInfo = await getRepoInfo(token, parts.owner, parts.repo);
       setRepos((prev) => [repoInfo, ...prev.filter((r) => r.id !== repoInfo.id)]);
-      setSelectedRepoFullName(repoInfo.full_name);
-      localStorage.setItem('ot_gh_repo', repoInfo.full_name);
+      if (customRepoTarget === 'drafts') {
+        setDraftsRepoFullName(repoInfo.full_name);
+        setStoredDraftsRepo(repoInfo.full_name);
+      } else {
+        setPublicRepoFullName(repoInfo.full_name);
+        setStoredPublicRepo(repoInfo.full_name);
+      }
       setShowCustomRepoInput(false);
       setCustomRepoInput('');
-      setSuccessMessage(`Selected repository: ${repoInfo.full_name}`);
+      setSuccessMessage(`Selected ${customRepoTarget} repository: ${repoInfo.full_name}`);
     } catch (err: any) {
       setErrorMessage(err.message || 'Could not find that repository');
     } finally {
@@ -159,16 +184,24 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
     }
   };
 
-  const handleCreateRepo = async () => {
+  const handleCreateRepo = async (target: 'drafts' | 'public') => {
     if (!token || !githubUser) return;
+    const isPrivate = target === 'drafts';
+    const defaultName = isPrivate ? 'original-thinking-drafts' : 'original-thinking-posts';
+
     setLoading(true);
     setErrorMessage('');
     try {
-      const newRepo = await createPostsRepository(token, 'original-thinking-posts', createPrivateRepo);
+      const newRepo = await createPostsRepository(token, defaultName, isPrivate);
       setRepos((prev) => [newRepo, ...prev]);
-      setSelectedRepoFullName(newRepo.full_name);
-      localStorage.setItem('ot_gh_repo', newRepo.full_name);
-      setSuccessMessage(`Created ${createPrivateRepo ? 'private' : 'public'} repository: ${newRepo.full_name}`);
+      if (isPrivate) {
+        setDraftsRepoFullName(newRepo.full_name);
+        setStoredDraftsRepo(newRepo.full_name);
+      } else {
+        setPublicRepoFullName(newRepo.full_name);
+        setStoredPublicRepo(newRepo.full_name);
+      }
+      setSuccessMessage(`Created ${isPrivate ? 'private drafts' : 'public posts'} repo: ${newRepo.full_name}`);
       triggerConfetti();
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to create repository');
@@ -178,6 +211,8 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
   };
 
   if (!isOpen) return null;
+
+  const selectedPublicRepoObj = repos.find((r) => r.full_name === publicRepoFullName);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
@@ -190,9 +225,9 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
               <GithubIcon className="w-5 h-5 text-amber-400" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-bold text-sm sm:text-base text-white truncate">GitHub Account &amp; Repository</h3>
+              <h3 className="font-bold text-sm sm:text-base text-white truncate">GitHub Account &amp; Repositories</h3>
               <p className="text-[11px] sm:text-xs text-slate-400 truncate">
-                Connect your GitHub account and choose a storage repository
+                Connect your account and choose Private Drafts &amp; Public Share repos
               </p>
             </div>
           </div>
@@ -228,7 +263,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                   100% Client-Side &amp; Zero-Server Hosting
                 </p>
                 <p className="text-slate-400 leading-relaxed">
-                  Connect your GitHub account to save posts directly to any public or private repository and sync your profile avatar into Author Bio. Your token stays only in your browser&apos;s <code className="text-amber-300">localStorage</code>.
+                  Save drafts privately in your Private Drafts repo, then publish individual posts to a Public Repo to generate a zero-login shareable link. Your token stays only in your browser&apos;s <code className="text-amber-300">localStorage</code>.
                 </p>
               </div>
 
@@ -256,7 +291,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                 />
                 <div className="text-[11px] text-slate-400 space-y-1 bg-slate-950/50 p-2.5 rounded-lg border border-slate-800/60">
                   <p>
-                    • Under <strong>Repository access</strong>: select your posts repo (set <strong>Resource owner</strong> if inside an org).
+                    • Under <strong>Repository access</strong>: select both your private drafts repo and public posts repo (or All repositories).
                   </p>
                   <p>
                     • Under <strong>Repository permissions</strong>: set <strong>Contents</strong> to <strong className="text-amber-300">Read and write</strong>.
@@ -288,8 +323,8 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                       <span className="font-bold text-sm text-white truncate">{githubUser.name}</span>
                       <span className="text-xs text-slate-500">(@{githubUser.login})</span>
                     </div>
-                    <p className="text-xs text-slate-400 truncate">
-                      Target Repo: <strong className="text-amber-400">{selectedRepoFullName || 'None selected'}</strong>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      GitHub session active in browser
                     </p>
                   </div>
                 </div>
@@ -302,43 +337,65 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                 </button>
               </div>
 
-              {/* Repo Selector & Creation */}
-              <div className="space-y-2.5">
+              {/* 1. PRIVATE DRAFTS REPOSITORY */}
+              <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                    <FolderGit2 className="w-3.5 h-3.5 text-indigo-400" />
-                    <span>Target Storage Repository</span>
+                  <label className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Private Drafts Repository</span>
                   </label>
-                  <div className="flex items-center gap-3">
-                    <label className="flex items-center gap-1 text-[11px] text-slate-400 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={createPrivateRepo}
-                        onChange={(e) => setCreatePrivateRepo(e.target.checked)}
-                        className="rounded bg-slate-800 border-slate-700 text-amber-500"
-                      />
-                      <Lock className="w-3 h-3" />
-                      <span>Private</span>
-                    </label>
-                    <button
-                      onClick={handleCreateRepo}
-                      disabled={loading}
-                      className="text-[11px] text-amber-400 hover:text-amber-300 font-semibold flex items-center gap-1"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>Create Repo</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCreateRepo('drafts')}
+                    disabled={loading}
+                    className="text-[11px] text-amber-400 hover:text-amber-300 font-semibold flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Create Private Repo</span>
+                  </button>
                 </div>
 
                 <select
-                  value={selectedRepoFullName}
-                  onChange={(e) => handleSelectRepo(e.target.value)}
-                  className="w-full text-xs bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-amber-500"
+                  value={draftsRepoFullName}
+                  onChange={(e) => handleSelectDraftsRepo(e.target.value)}
+                  className="w-full text-xs bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
                 >
-                  {repos.length === 0 && (
-                    <option value="">No repositories returned for this token</option>
-                  )}
+                  {repos.length === 0 && <option value="">No repositories returned</option>}
+                  {repos.map((r) => (
+                    <option key={r.id} value={r.full_name}>
+                      {r.full_name} {r.private ? '(Private)' : '(Public)'}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-500">
+                  Where work-in-progress drafts are saved privately via the &ldquo;Save&rdquo; button.
+                </p>
+              </div>
+
+              {/* 2. PUBLIC PUBLISHED REPOSITORY */}
+              <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                    <Globe className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Public Published Repository (For Share Links)</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => handleCreateRepo('public')}
+                    disabled={loading}
+                    className="text-[11px] text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Create Public Repo</span>
+                  </button>
+                </div>
+
+                <select
+                  value={publicRepoFullName}
+                  onChange={(e) => handleSelectPublicRepo(e.target.value)}
+                  className="w-full text-xs bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="">-- Select a Public Repository --</option>
                   {repos.map((r) => (
                     <option key={r.id} value={r.full_name}>
                       {r.full_name} {r.private ? '(Private)' : '(Public)'}
@@ -346,16 +403,37 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                   ))}
                 </select>
 
+                {selectedPublicRepoObj?.private && (
+                  <p className="text-[11px] text-amber-400">
+                    Warning: Selected repo is private — unauthenticated readers will not be able to open public links to it.
+                  </p>
+                )}
+                <p className="text-[11px] text-slate-500">
+                  When you publish or create a share link, the post moves here so anyone can view it without logging in.
+                </p>
+              </div>
+
+              {/* Manual owner/repo entry */}
+              <div className="space-y-2">
                 <button
                   type="button"
                   onClick={() => setShowCustomRepoInput(!showCustomRepoInput)}
-                  className="text-[11px] text-slate-400 hover:text-indigo-400 transition"
+                  className="text-[11px] text-slate-400 hover:text-indigo-400 transition flex items-center gap-1"
                 >
-                  {showCustomRepoInput ? 'Hide manual entry' : "Don't see your repo? Enter owner/repo manually"}
+                  <FolderGit2 className="w-3 h-3" />
+                  <span>{showCustomRepoInput ? 'Hide manual entry' : "Don't see a repo? Enter owner/repo manually"}</span>
                 </button>
 
                 {showCustomRepoInput && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value={customRepoTarget}
+                      onChange={(e) => setCustomRepoTarget(e.target.value as 'drafts' | 'public')}
+                      className="text-xs bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200"
+                    >
+                      <option value="drafts">Drafts Repo</option>
+                      <option value="public">Public Repo</option>
+                    </select>
                     <input
                       type="text"
                       value={customRepoInput}
@@ -367,7 +445,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                       type="button"
                       onClick={handleAddCustomRepo}
                       disabled={loading}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0"
                     >
                       Use Repo
                     </button>
@@ -380,7 +458,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
 
         {/* Footer */}
         <div className="px-4 sm:px-6 py-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between text-xs text-slate-400">
-          <span>Use the &ldquo;Save&rdquo; button in the menu bar to commit posts</span>
+          <span>Use &ldquo;Save&rdquo; to save drafts or publish public links</span>
           <button
             onClick={onClose}
             className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition"

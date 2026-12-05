@@ -214,6 +214,73 @@ export async function createPostsRepository(
   return res.json();
 }
 
+export const DRAFTS_REPO_STORAGE_KEY = 'ot_gh_drafts_repo';
+export const PUBLIC_REPO_STORAGE_KEY = 'ot_gh_public_repo';
+export const LEGACY_REPO_STORAGE_KEY = 'ot_gh_repo';
+
+export function getStoredDraftsRepo(): string {
+  return (
+    localStorage.getItem(DRAFTS_REPO_STORAGE_KEY) ||
+    localStorage.getItem(LEGACY_REPO_STORAGE_KEY) ||
+    ''
+  );
+}
+
+export function setStoredDraftsRepo(fullName: string): void {
+  if (fullName) {
+    localStorage.setItem(DRAFTS_REPO_STORAGE_KEY, fullName);
+    localStorage.setItem(LEGACY_REPO_STORAGE_KEY, fullName);
+  } else {
+    localStorage.removeItem(DRAFTS_REPO_STORAGE_KEY);
+    localStorage.removeItem(LEGACY_REPO_STORAGE_KEY);
+  }
+}
+
+export function getStoredPublicRepo(): string {
+  return localStorage.getItem(PUBLIC_REPO_STORAGE_KEY) || '';
+}
+
+export function setStoredPublicRepo(fullName: string): void {
+  if (fullName) {
+    localStorage.setItem(PUBLIC_REPO_STORAGE_KEY, fullName);
+  } else {
+    localStorage.removeItem(PUBLIC_REPO_STORAGE_KEY);
+  }
+}
+
+export function parseOwnerAndRepo(
+  fullName: string,
+  fallbackOwner?: string
+): { owner: string; repo: string } | null {
+  if (!fullName) return null;
+  if (fullName.includes('/')) {
+    const [owner, repo] = fullName.split('/');
+    if (owner && repo) return { owner, repo };
+  }
+  if (fallbackOwner) {
+    return { owner: fallbackOwner, repo: fullName };
+  }
+  return null;
+}
+
+export function buildShareablePostUrl(
+  owner: string,
+  repo: string,
+  slug: string,
+  branch?: string
+): string {
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const params = new URLSearchParams({
+    u: owner,
+    repo,
+    post: slug,
+  });
+  if (branch) {
+    params.set('b', branch);
+  }
+  return `${base}?${params.toString()}`;
+}
+
 /**
  * Serializes a PostData object into clean Markdown with frontmatter
  */
@@ -236,6 +303,8 @@ rawNoteDate: "${post.rawNoteDate.replace(/"/g, '\\"')}"
 rawNoteContext: "${post.rawNoteContext.replace(/"/g, '\\"')}"
 createdAt: "${createdAt}"
 savedAt: "${now}"
+${post.publishedRepo ? `publishedRepo: "${post.publishedRepo.replace(/"/g, '\\"')}"` : ''}
+${post.publicShareUrl ? `publicShareUrl: "${post.publicShareUrl.replace(/"/g, '\\"')}"` : ''}
 artifactsGenerated: ${artifactsJson}
 socialPosts: ${socialPostsJson}
 tags:
@@ -292,6 +361,8 @@ export function parseMarkdownToPost(markdown: string, fallbackId = 'loaded-post'
     const rawNoteContext = getValue('rawNoteContext') || '';
     const createdAt = getValue('createdAt') || getValue('savedAt') || undefined;
     const savedAt = getValue('savedAt') || undefined;
+    const publishedRepo = getValue('publishedRepo') || undefined;
+    const publicShareUrl = getValue('publicShareUrl') || undefined;
 
     const artifactsGenerated = getJsonArray<ArtifactRecord>('artifactsGenerated');
     const socialPosts = getJsonArray<SocialPublishRecord>('socialPosts');
@@ -344,6 +415,8 @@ export function parseMarkdownToPost(markdown: string, fallbackId = 'loaded-post'
       rawNoteContext,
       createdAt,
       savedAt,
+      publishedRepo,
+      publicShareUrl,
       artifactsGenerated,
       socialPosts,
       tags: tags.length ? tags : ['#OriginalThinking'],
@@ -617,4 +690,200 @@ export async function deletePostFromGitHubRepo(
     const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.message || 'Failed to delete post file');
   }
+}
+
+/**
+ * Unauthenticated public post fetcher for shareable links.
+ * Uses raw.githubusercontent.com first (CDN-backed, no 60 req/hr API cap) and falls back to api.github.com.
+ */
+export async function fetchPublicPostFromGitHub(
+  owner: string,
+  repo: string,
+  postSlug: string,
+  preferredBranch?: string
+): Promise<{
+  post: PostData;
+  branch: string;
+  githubUrl: string;
+}> {
+  const cleanSlug = postSlug.replace(/\.md$/, '');
+  const encodedOwner = encodeURIComponent(owner);
+  const encodedRepo = encodeURIComponent(repo);
+  const encodedSlug = encodeURIComponent(cleanSlug);
+
+  const candidateBranches = preferredBranch
+    ? [preferredBranch, 'main', 'master'].filter((b, i, arr) => arr.indexOf(b) === i)
+    : ['main', 'master'];
+
+  // 1. Try raw.githubusercontent.com first (CORS enabled, no rate limit)
+  for (const branch of candidateBranches) {
+    try {
+      const rawUrl = `https://raw.githubusercontent.com/${encodedOwner}/${encodedRepo}/${encodeURIComponent(branch)}/posts/${encodedSlug}.md`;
+      const res = await fetch(rawUrl);
+      if (res.ok) {
+        const markdown = await res.text();
+        const post = parseMarkdownToPost(markdown, cleanSlug);
+        return {
+          post,
+          branch,
+          githubUrl: `https://github.com/${encodedOwner}/${encodedRepo}/blob/${encodeURIComponent(branch)}/posts/${encodedSlug}.md`,
+        };
+      }
+    } catch {
+      // Continue to next branch or API fallback
+    }
+  }
+
+  // 2. Fallback to unauthenticated GitHub REST API (automatically resolves custom default branches)
+  const apiRes = await fetch(
+    `${GITHUB_API}/repos/${encodedOwner}/${encodedRepo}/contents/posts/${encodedSlug}.md`,
+    {
+      headers: {
+        Accept: 'application/vnd.github+json',
+      },
+    }
+  );
+
+  if (apiRes.status === 404) {
+    throw new Error(
+      `Post "${cleanSlug}" could not be found in "${owner}/${repo}". Ensure the repository is public and the post has not been renamed or deleted.`
+    );
+  }
+
+  if (apiRes.status === 403) {
+    throw new Error(
+      'GitHub public API rate limit reached for this network. Please retry in a few minutes.'
+    );
+  }
+
+  if (!apiRes.ok) {
+    throw new Error(`Failed to load public post (${apiRes.status}): ${apiRes.statusText}`);
+  }
+
+  const fileData = await apiRes.json();
+  const decodedContent = fromBase64Utf8(fileData.content);
+  const post = parseMarkdownToPost(decodedContent, cleanSlug);
+  const fallbackBranch = preferredBranch || 'main';
+
+  return {
+    post,
+    branch: fallbackBranch,
+    githubUrl: fileData.html_url || `https://github.com/${encodedOwner}/${encodedRepo}/blob/${encodeURIComponent(fallbackBranch)}/posts/${encodedSlug}.md`,
+  };
+}
+
+/**
+ * Publishes a post to the user's Public Repository, generates a shareable URL,
+ * and optionally deletes the source draft from the Private Repository (Move).
+ */
+export async function publishDraftToPublicRepo(params: {
+  token: string;
+  publicOwner: string;
+  publicRepo: string;
+  post: PostData;
+  slug?: string;
+  commitMessage?: string;
+  privateOwner?: string;
+  privateRepo?: string;
+  sourcePrivateSlug?: string;
+  removeFromPrivate?: boolean;
+}): Promise<{
+  slug: string;
+  path: string;
+  html_url: string;
+  shareUrl: string;
+  branch: string;
+  removedFromPrivate: boolean;
+}> {
+  const {
+    token,
+    publicOwner,
+    publicRepo,
+    post,
+    slug: requestedSlug,
+    commitMessage,
+    privateOwner,
+    privateRepo,
+    sourcePrivateSlug,
+    removeFromPrivate,
+  } = params;
+
+  const targetSlug = slugifyTitle(requestedSlug || '') || getDefaultPostSlug(post);
+  const { branch } = await getRepoBranchStatus(token, publicOwner, publicRepo);
+  const shareUrl = buildShareablePostUrl(publicOwner, publicRepo, targetSlug, branch);
+  const publicFullName = `${publicOwner}/${publicRepo}`;
+
+  const postWithPublishMeta: PostData = {
+    ...post,
+    id: targetSlug,
+    title: post.title?.trim() || targetSlug,
+    publishedRepo: publicFullName,
+    publicShareUrl: shareUrl,
+  };
+
+  // 1. Commit to Public Repository
+  const result = await savePostToGitHubRepo(
+    token,
+    publicOwner,
+    publicRepo,
+    postWithPublishMeta,
+    branch,
+    targetSlug,
+    {
+      commitMessage:
+        commitMessage?.trim() || `Publish post: ${postWithPublishMeta.title} (Public Share Link)`,
+    }
+  );
+
+  // 2. If requested ("move") and source private repo is different from public repo, delete private draft
+  let removedFromPrivate = false;
+  const privateFullName = privateOwner && privateRepo ? `${privateOwner}/${privateRepo}` : '';
+  const draftSlugToDelete = sourcePrivateSlug || post.id;
+
+  if (
+    removeFromPrivate &&
+    privateOwner &&
+    privateRepo &&
+    privateFullName !== publicFullName &&
+    draftSlugToDelete
+  ) {
+    try {
+      const { branch: privBranch, isEmpty: privEmpty } = await getRepoBranchStatus(
+        token,
+        privateOwner,
+        privateRepo
+      );
+      if (!privEmpty) {
+        const draftPath = `posts/${draftSlugToDelete}.md`;
+        const encodedDraftPath = `posts/${encodeURIComponent(draftSlugToDelete)}.md`;
+        const checkRes = await fetch(
+          `${GITHUB_API}/repos/${encodeURIComponent(privateOwner)}/${encodeURIComponent(privateRepo)}/contents/${encodedDraftPath}?ref=${encodeURIComponent(privBranch)}`,
+          { headers: getHeaders(token) }
+        );
+        if (checkRes.ok) {
+          const checkData = await checkRes.json();
+          await deletePostFromGitHubRepo(
+            token,
+            privateOwner,
+            privateRepo,
+            draftPath,
+            checkData.sha,
+            privBranch
+          );
+          removedFromPrivate = true;
+        }
+      }
+    } catch (err) {
+      console.warn('Public publish succeeded, but failed to remove draft from private repo:', err);
+    }
+  }
+
+  return {
+    slug: result.slug,
+    path: result.path,
+    html_url: result.html_url,
+    shareUrl,
+    branch,
+    removedFromPrivate,
+  };
 }
