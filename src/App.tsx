@@ -15,6 +15,7 @@ import {
 } from './types';
 import { loadAuthorProfile, saveAuthorProfile } from './utils/profileStorage';
 import { loadWorkingDraft, saveWorkingDraft } from './utils/draftStorage';
+import { formatOriginTimestamp } from './utils/formatters';
 import { GitHubUser, validateGitHubToken, loadLatestSavedPost } from './services/githubStorage';
 import { Eye, Edit3, Plus, Save, Globe, Share, Send, AlertTriangle, Loader2 } from 'lucide-react';
 
@@ -52,7 +53,7 @@ function createBlankPost(): PostData {
     authorHandle: '@yourhandle',
     authorTitle: 'Writer & Creator',
     authorAvatar: '',
-    rawNoteDate: 'Just now',
+    rawNoteDate: '',
     rawNoteContext: '',
     createdAt: new Date().toISOString(),
     publishedRepo: undefined,
@@ -313,7 +314,18 @@ export const App: React.FC = () => {
     }
 
     setCurrentPost((prev) => {
-      const next = { ...prev, ...updated };
+      const next: PostData = { ...prev, ...updated };
+
+      // Auto-capture timestamp when user first starts writing Original Human Thinking
+      if (
+        updated.rawContent !== undefined &&
+        updated.rawNoteDate === undefined &&
+        prev.rawContent.trim() === '' &&
+        updated.rawContent.trim() !== '' &&
+        (!prev.rawNoteDate.trim() || prev.rawNoteDate === 'Just now')
+      ) {
+        next.rawNoteDate = formatOriginTimestamp(new Date());
+      }
 
       // Persist author fullname/handle/headline/avatar to localStorage when edited
       const authorFieldChanged =

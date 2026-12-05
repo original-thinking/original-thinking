@@ -610,7 +610,7 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
   // Measure & paginate Raw Human Thinking content
   const rawBlocks = parseContentBlocks(post.rawContent || '(No raw thoughts captured yet)');
   const rawFontSize = (post.rawContent || '').length > 950 ? 22 : 24;
-  const rawTextMaxWidth = SLIDE_W - 250;
+  const rawTextMaxWidth = SLIDE_W - 200;
   const rawLines = layoutBlocks(
     measureCtx,
     rawBlocks,
@@ -620,7 +620,7 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
     monoFont
   );
 
-  const rawBodyAreaHeight = 840;
+  const rawBodyAreaHeight = 810;
   const rawPages = paginateLines(rawLines, rawBodyAreaHeight);
 
   const totalSlides = polishedPages.length + rawPages.length;
@@ -660,20 +660,22 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Active Pill: AI Polished
+    // Active Pill: AI Polished Post
     ctx.fillStyle = '#0F766E';
-    drawRoundedRect(ctx, 70, 54, 430, 54, 12);
+    drawRoundedRect(ctx, 70, 54, 365, 54, 12);
     ctx.fill();
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = `700 22px ${sansFont}`;
+    ctx.font = `700 21px ${sansFont}`;
     ctx.textBaseline = 'middle';
-    ctx.fillText('1. AI Polished Takeaway', 102, 81);
+    ctx.textAlign = 'center';
+    ctx.fillText('1. AI Polished Post', 70 + 365 / 2, 81);
 
-    // Inactive Pill: Raw Human Origin
+    // Inactive Pill: Original Human Thinking
     ctx.fillStyle = '#57534E';
-    ctx.font = `600 21px ${sansFont}`;
-    ctx.fillText('2. Raw Human Origin  →', 535, 81);
+    ctx.font = `600 20px ${sansFont}`;
+    ctx.fillText('2. Original Human Thinking  →', 661, 81);
+    ctx.textAlign = 'left';
 
     // Slide Counter Badge on right
     ctx.fillStyle = '#E7E2D8';
@@ -807,119 +809,195 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
 
     slides.push({
       dataUrl: canvas.toDataURL('image/png'),
-      label: polishedPages.length > 1 ? `AI Polished (${idx + 1}/${polishedPages.length})` : 'AI Polished Post',
+      label: polishedPages.length > 1 ? `AI Polished Post (${idx + 1}/${polishedPages.length})` : 'AI Polished Post',
       kind: 'polished',
       pageNumber: pageNum,
     });
   });
 
   // ----------------------------------------------------------------------
-  // RENDER RAW HUMAN THINKING SLIDE(S)
+  // RENDER RAW HUMAN THINKING SLIDE(S) — STUDIO PANE AESTHETIC
   // ----------------------------------------------------------------------
   rawPages.forEach((pageLines, idx) => {
     const pageNum = polishedPages.length + idx + 1;
     const { canvas, ctx } = createHiResCanvas();
 
-    // Warm notebook paper background
-    ctx.fillStyle = '#FFFDF7';
+    // Warm editorial paper canvas (matching Polished slide & Studio wrapper)
+    ctx.fillStyle = '#FCFBF8';
     ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
 
-    // Ruled horizontal notebook lines
-    ctx.strokeStyle = '#EDE8DD';
-    ctx.lineWidth = 1.5;
-    for (let ny = 154; ny < SLIDE_H - 110; ny += 36) {
-      ctx.beginPath();
-      ctx.moveTo(0, ny);
-      ctx.lineTo(SLIDE_W, ny);
-      ctx.stroke();
+    // Subtle dot grid texture
+    ctx.fillStyle = 'rgba(120, 113, 108, 0.14)';
+    for (let gx = 28; gx < SLIDE_W; gx += 28) {
+      for (let gy = 28; gy < SLIDE_H; gy += 28) {
+        ctx.fillRect(gx, gy, 1.5, 1.5);
+      }
     }
 
-    // Red notebook vertical margin line
-    ctx.strokeStyle = '#FCA5A5';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(148, 0);
-    ctx.lineTo(148, SLIDE_H);
-    ctx.stroke();
+    // Top gradient bar (Amber -> Teal)
+    const grad = ctx.createLinearGradient(0, 0, SLIDE_W, 0);
+    grad.addColorStop(0, '#D97706');
+    grad.addColorStop(1, '#0F766E');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, SLIDE_W, 14);
 
-    // Amber top tape strip
-    ctx.fillStyle = 'rgba(252, 211, 77, 0.55)';
-    drawRoundedRect(ctx, SLIDE_W / 2 - 110, 0, 220, 22, 6);
-    ctx.fill();
-
-    // Top Toggle Bar
-    ctx.fillStyle = '#FEF3C7';
+    // Top Segmented Switch Bar
+    ctx.fillStyle = '#F4F1EA';
     drawRoundedRect(ctx, 60, 44, SLIDE_W - 120, 74, 18);
     ctx.fill();
-    ctx.strokeStyle = '#FCD34D';
+    ctx.strokeStyle = '#E7E2D8';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.fillStyle = '#78716C';
-    ctx.font = `600 21px ${sansFont}`;
+    // Inactive Pill: AI Polished Post
+    ctx.fillStyle = '#57534E';
+    ctx.font = `600 20px ${sansFont}`;
     ctx.textBaseline = 'middle';
-    ctx.fillText('←  1. AI Polished', 96, 81);
+    ctx.textAlign = 'center';
+    ctx.fillText('←  1. AI Polished Post', 248, 81);
 
     // Active Pill: Original Human Thinking
     ctx.fillStyle = '#B45309';
-    drawRoundedRect(ctx, 410, 54, 462, 54, 12);
+    drawRoundedRect(ctx, 434, 54, 440, 54, 12);
     ctx.fill();
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = `700 22px ${sansFont}`;
-    ctx.fillText('2. Original Human Thinking', 446, 81);
+    ctx.font = `700 21px ${sansFont}`;
+    ctx.fillText('2. Original Human Thinking', 434 + 440 / 2, 81);
+    ctx.textAlign = 'left';
 
     // Slide Counter Badge
-    ctx.fillStyle = '#FDE68A';
+    ctx.fillStyle = '#FEF3C7';
     drawRoundedRect(ctx, 886, 61, 118, 40, 20);
     ctx.fill();
-    ctx.fillStyle = '#78350F';
+    ctx.fillStyle = '#92400E';
     ctx.font = `700 18px ${monoFont}`;
     ctx.textAlign = 'center';
     ctx.fillText(`${pageNum} / ${totalSlides}`, 945, 81);
     ctx.textAlign = 'left';
 
-    // Origin Context Sticky Card
-    ctx.fillStyle = '#FEF3C7';
-    drawRoundedRect(ctx, 174, 146, SLIDE_W - 234, 112, 14);
+    // Studio Right Pane Card (#FBF7EC with border-amber-200)
+    ctx.save();
+    ctx.shadowColor = 'rgba(28, 25, 23, 0.06)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
+    ctx.fillStyle = '#FBF7EC';
+    drawRoundedRect(ctx, 60, 142, SLIDE_W - 120, 1048, 24);
     ctx.fill();
-    ctx.strokeStyle = '#F59E0B';
+    ctx.restore();
+
+    ctx.strokeStyle = '#FDE68A';
     ctx.lineWidth = 2;
+    drawRoundedRect(ctx, 60, 142, SLIDE_W - 120, 1048, 24);
     ctx.stroke();
 
-    // Left sticky accent
+    // Left warm amber accent stripe inside card
     ctx.fillStyle = '#D97706';
-    drawRoundedRect(ctx, 174, 146, 10, 112, 4);
+    drawRoundedRect(ctx, 60, 142, 10, 1048, 4);
     ctx.fill();
 
+    // Studio Pane Card Header
+    ctx.fillStyle = '#FEF3C7';
+    drawRoundedRect(ctx, 100, 170, 48, 48, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#FCD34D';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.font = `24px ${sansFont}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🧠', 124, 195);
+    ctx.textAlign = 'left';
+
     ctx.textBaseline = 'top';
-    ctx.fillStyle = '#78350F';
-    ctx.font = `700 19px ${sansFont}`;
-    ctx.fillText('UNFILTERED HUMAN ORIGIN', 204, 164);
+    ctx.fillStyle = '#451A03';
+    ctx.font = `700 21px ${sansFont}`;
+    ctx.fillText('ORIGINAL HUMAN THINKING', 164, 173);
 
-    if (post.rawNoteDate) {
-      ctx.fillStyle = '#92400E';
-      ctx.font = `600 17px ${monoFont}`;
-      ctx.textAlign = 'right';
-      ctx.fillText(post.rawNoteDate, SLIDE_W - 84, 165);
-      ctx.textAlign = 'left';
-    }
+    ctx.fillStyle = 'rgba(120, 53, 15, 0.78)';
+    ctx.font = `400 17px ${sansFont}`;
+    ctx.fillText('Raw notes, mind maps, drafts & resources', 164, 201);
 
+    // Unedited draft pill on top right
+    ctx.fillStyle = '#FEF3C7';
+    drawRoundedRect(ctx, SLIDE_W - 238, 176, 142, 34, 10);
+    ctx.fill();
+    ctx.strokeStyle = '#FCD34D';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
     ctx.fillStyle = '#92400E';
-    ctx.font = `italic 19px ${sansFont}`;
-    const originText = post.rawNoteContext?.trim() || 'Captured raw notes before AI polishing';
-    let originDisplay = originText;
-    while (originDisplay.length > 10 && ctx.measureText(originDisplay).width > SLIDE_W - 300) {
-      originDisplay = originDisplay.slice(0, -4) + '...';
+    ctx.font = `600 15px ${sansFont}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Unedited draft', SLIDE_W - 167, 193);
+    ctx.textAlign = 'left';
+
+    // Header divider
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(100, 236);
+    ctx.lineTo(SLIDE_W - 96, 236);
+    ctx.stroke();
+
+    // Context Origin Inputs Strip (matching Studio Pane)
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.55)';
+    drawRoundedRect(ctx, 100, 254, SLIDE_W - 196, 54, 14);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.95)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Minimal clock icon
+    ctx.save();
+    ctx.strokeStyle = '#B45309';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(124, 281, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(124, 276);
+    ctx.lineTo(124, 281);
+    ctx.lineTo(128, 284);
+    ctx.stroke();
+    ctx.restore();
+
+    const originDateText = post.rawNoteDate?.trim() || 'Captured raw draft';
+    ctx.fillStyle = '#78350F';
+    ctx.font = `600 17px ${monoFont}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(originDateText, 144, 281);
+
+    const dateWidth = ctx.measureText(originDateText).width;
+    const rawContext = post.rawNoteContext?.trim();
+    if (rawContext) {
+      const contextStartX = 144 + dateWidth + 24;
+      const maxContextW = SLIDE_W - 116 - contextStartX;
+      if (maxContextW > 120) {
+        ctx.fillStyle = '#D97706';
+        ctx.font = `600 17px ${sansFont}`;
+        ctx.fillText('•', contextStartX, 281);
+
+        ctx.fillStyle = '#92400E';
+        ctx.font = `italic 17px ${sansFont}`;
+        let contextDisplay = rawContext;
+        while (
+          contextDisplay.length > 8 &&
+          ctx.measureText(contextDisplay).width > maxContextW - 22
+        ) {
+          contextDisplay = contextDisplay.slice(0, -4) + '...';
+        }
+        ctx.fillText(contextDisplay, contextStartX + 18, 281);
+      }
     }
-    ctx.fillText(originDisplay, 204, 202);
 
     // Raw Content Body
     drawLinesOnCanvas(
       ctx,
       pageLines,
-      178,
-      292,
+      100,
+      336,
       rawTextMaxWidth,
       rawFontSize,
       monoFont,
@@ -931,7 +1009,7 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
         quoteBarColor: '#D97706',
         codeBg: '#FEF3C7',
         codeColor: '#78350F',
-        dividerColor: '#E7E2D8',
+        dividerColor: '#FDE68A',
       }
     );
 
@@ -956,7 +1034,7 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
 
     slides.push({
       dataUrl: canvas.toDataURL('image/png'),
-      label: rawPages.length > 1 ? `Raw Thinking (${idx + 1}/${rawPages.length})` : 'Raw Human Origin',
+      label: rawPages.length > 1 ? `Original Human Thinking (${idx + 1}/${rawPages.length})` : 'Original Human Thinking',
       kind: 'raw',
       pageNumber: pageNum,
     });

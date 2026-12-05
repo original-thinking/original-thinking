@@ -1,10 +1,11 @@
 import React, { useState, lazy, Suspense } from 'react';
 import {
-  Sparkles, Brain, Clock, MapPin,
+  Sparkles, Brain, Clock, MapPin, RotateCcw,
   ChevronDown, ChevronUp, FileText, HardDrive, Maximize2, Loader2
 } from 'lucide-react';
 import { PostData } from '../types';
 import { getDefaultPostSlug } from '../services/githubStorage';
+import { formatOriginTimestamp } from '../utils/formatters';
 import type { ExpandedPane } from './FullScreenMarkdownEditor';
 
 const FullScreenMarkdownEditor = lazy(() =>
@@ -157,6 +158,11 @@ export const InputStudio: React.FC<InputStudioProps> = ({
         
         {/* COLUMN 1: AI POLISHED VERSION */}
         <div className="flex flex-col bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm relative group focus-within:border-teal-600 transition">
+          <div className="mb-1.5">
+            <span className="block text-[9px] font-mono font-medium uppercase tracking-[0.2em] text-stone-400/75 select-none pointer-events-none">
+              Left Pane
+            </span>
+          </div>
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-stone-100">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="p-1.5 rounded-xl bg-teal-50 text-teal-700 border border-teal-200 shrink-0">
@@ -164,7 +170,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({
               </span>
               <div className="min-w-0">
                 <h2 className="text-xs font-bold text-teal-900 uppercase tracking-wider truncate">
-                  Left Pane: AI Polished Post
+                  AI Polished Post
                 </h2>
                 <p className="text-[11px] text-stone-500 truncate">What audience sees first (LinkedIn / X format)</p>
               </div>
@@ -203,6 +209,11 @@ export const InputStudio: React.FC<InputStudioProps> = ({
 
         {/* COLUMN 2: ORIGINAL HUMAN THINKING */}
         <div className="flex flex-col bg-[#FBF7EC] border border-amber-200/80 rounded-2xl p-4 sm:p-5 shadow-sm relative group focus-within:border-amber-500 transition">
+          <div className="mb-1.5">
+            <span className="block text-[9px] font-mono font-medium uppercase tracking-[0.2em] text-amber-800/45 select-none pointer-events-none">
+              Right Pane
+            </span>
+          </div>
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-amber-200/70">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="p-1.5 rounded-xl bg-amber-100/90 text-amber-800 border border-amber-200 shrink-0">
@@ -210,7 +221,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({
               </span>
               <div className="min-w-0">
                 <h2 className="text-xs font-bold text-amber-950 uppercase tracking-wider truncate">
-                  Right Pane: Original Human Thinking
+                  Original Human Thinking
                 </h2>
                 <p className="text-[11px] text-amber-900/75 truncate">Raw notes, mind maps, drafts, voice transcripts &amp; resources</p>
               </div>
@@ -239,16 +250,25 @@ export const InputStudio: React.FC<InputStudioProps> = ({
 
           {/* Context Origin Inputs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 p-2.5 rounded-xl bg-amber-100/40 border border-amber-200/70">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
               <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
               <input
                 aria-label="Origin note date and time"
                 type="text"
                 value={post.rawNoteDate}
                 onChange={(e) => onChange({ rawNoteDate: e.target.value })}
-                placeholder="Date/Time (e.g. Nov 4 • 6:18 AM)"
-                className="text-[11px] bg-transparent text-amber-950 placeholder-amber-700/50 focus:outline-none w-full"
+                placeholder="Auto-set when you start writing..."
+                className="text-[11px] bg-transparent text-amber-950 placeholder-amber-700/50 focus:outline-none w-full min-w-0"
               />
+              <button
+                type="button"
+                onClick={() => onChange({ rawNoteDate: formatOriginTimestamp() })}
+                title="Reset date & time to current time"
+                aria-label="Reset origin note date and time to current time"
+                className="p-1 rounded-md text-amber-700/75 hover:text-amber-950 hover:bg-amber-200/60 transition shrink-0"
+              >
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+              </button>
             </div>
             <div className="flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />

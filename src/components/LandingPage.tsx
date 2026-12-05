@@ -454,10 +454,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   {(previewMode === 'split' || previewMode === 'polished') && (
                     <div className="rounded-2xl bg-white border border-stone-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
                       <div>
+                        <span className="block text-[9px] font-mono font-medium uppercase tracking-[0.2em] text-stone-400/75 mb-1.5 select-none pointer-events-none">
+                          Left Pane
+                        </span>
                         <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-stone-100">
                           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-800 uppercase tracking-wider">
                             <Sparkles className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
-                            Left Pane • AI Polished Post
+                            AI Polished Post
                           </span>
                           <span className="text-[11px] font-mono text-stone-500">LinkedIn / X ready</span>
                         </div>
@@ -482,10 +485,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   {(previewMode === 'split' || previewMode === 'raw') && (
                     <div className="rounded-2xl bg-[#FBF7EC] border border-amber-200/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
                       <div>
+                        <span className="block text-[9px] font-mono font-medium uppercase tracking-[0.2em] text-amber-800/45 mb-1.5 select-none pointer-events-none">
+                          Right Pane
+                        </span>
                         <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-amber-200/70">
                           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900 uppercase tracking-wider">
                             <Brain className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
-                            Right Pane • Original Human Thinking
+                            Original Human Thinking
                           </span>
                           <span className="text-[11px] font-mono text-amber-800">Raw notes + mind map</span>
                         </div>
@@ -712,13 +718,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         : 'bg-white border-stone-200'
                     }`}
                   >
+                    <span className="block text-[9px] font-mono font-medium uppercase tracking-[0.2em] text-stone-400/75 mb-1.5 select-none pointer-events-none">
+                      Left Pane
+                    </span>
                     <div className="flex items-center gap-2 pb-2.5 mb-3 border-b border-stone-100">
                       <Sparkles className="w-4 h-4 text-teal-700" aria-hidden="true" />
                       <div>
                         <p className="text-xs font-bold text-teal-900 uppercase tracking-wider">
-                          Left Pane
+                          AI Polished Post
                         </p>
-                        <p className="text-[11px] text-stone-500">AI-Polished Post</p>
+                        <p className="text-[11px] text-stone-500">What audience sees first</p>
                       </div>
                     </div>
                     <p className="text-xs text-stone-700 leading-relaxed">
@@ -738,13 +747,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         : 'bg-[#fffdf7] border-amber-200/90'
                     }`}
                   >
+                    <span className="block text-[9px] font-mono font-medium uppercase tracking-[0.2em] text-amber-800/45 mb-1.5 select-none pointer-events-none">
+                      Right Pane
+                    </span>
                     <div className="flex items-center gap-2 pb-2.5 mb-3 border-b border-amber-200/70">
                       <Brain className="w-4 h-4 text-amber-700" aria-hidden="true" />
                       <div>
                         <p className="text-xs font-bold text-amber-950 uppercase tracking-wider">
-                          Right Pane
+                          Original Human Thinking
                         </p>
-                        <p className="text-[11px] text-amber-900/75">Original Human Thinking</p>
+                        <p className="text-[11px] text-amber-900/75">Raw notes, drafts &amp; context</p>
                       </div>
                     </div>
                     <p className="text-xs font-mono text-stone-800 leading-relaxed">

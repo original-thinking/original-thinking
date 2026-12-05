@@ -1,9 +1,27 @@
 import { PostData } from '../types';
 
+export function formatOriginTimestamp(date: Date = new Date()): string {
+  const datePart = date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const timePart = date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return `${datePart} • ${timePart}`;
+}
+
 export function generateLinkedInText(post: PostData, includeRawInFold: boolean = true): string {
   if (!includeRawInFold) {
     return `${post.polishedContent}\n\n${post.tags.join(' ')}`;
   }
+
+  const metaLines = [
+    post.rawNoteDate?.trim() ? `📅 ${post.rawNoteDate.trim()}` : null,
+    post.rawNoteContext?.trim() ? `📌 ${post.rawNoteContext.trim()}` : null,
+  ].filter(Boolean);
 
   return `${post.polishedContent}
 
@@ -11,9 +29,7 @@ export function generateLinkedInText(post: PostData, includeRawInFold: boolean =
 .
 .
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🧠 ORIGINAL HUMAN THINKING (UNFILTERED)
-📅 ${post.rawNoteDate}
-📌 ${post.rawNoteContext}
+🧠 ORIGINAL HUMAN THINKING (UNFILTERED)${metaLines.length > 0 ? `\n${metaLines.join('\n')}` : ''}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 ${post.rawContent}
@@ -27,14 +43,15 @@ export function generateXThread(post: PostData): { tweet1: string; reply: string
   const hook = post.polishedContent.split('\n\n')[0] || post.polishedContent.slice(0, 180);
   const tweet1 = `${hook}
 
-🧵 Read the full takeaway below, then toggle down to see the raw, unfiltered 5 AM thought that sparked this: 👇`;
+🧵 Read the full takeaway below, then toggle down to see the raw, unfiltered thought that sparked this: 👇`;
+
+  const dateSuffix = post.rawNoteDate?.trim() ? ` (${post.rawNoteDate.trim()})` : '';
+  const contextLine = post.rawNoteContext?.trim() ? `\n\nContext: ${post.rawNoteContext.trim()}` : '';
 
   // Tweet 2 (Reply): Raw Thinking + Context
-  const reply = `🧠 ORIGINAL HUMAN BRAIN DUMP (${post.rawNoteDate}):
+  const reply = `🧠 ORIGINAL HUMAN BRAIN DUMP${dateSuffix}:
 
-"${post.rawContent.slice(0, 240)}..."
-
-Context: ${post.rawNoteContext}`;
+"${post.rawContent.slice(0, 240)}..."${contextLine}`;
 
   return {
     tweet1: tweet1.length > 280 ? tweet1.slice(0, 276) + '...' : tweet1,

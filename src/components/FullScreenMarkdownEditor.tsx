@@ -3,9 +3,10 @@ import {
   Minimize2, Sparkles, Brain, Bold, Italic,
   Strikethrough, Code, Link2, Heading1, Heading2, Heading3, List,
   ListOrdered, CheckSquare, Quote, Minus, FileCode2, Type,
-  Copy, Check, Clock, MapPin, HardDrive, Maximize, AlignCenter
+  Copy, Check, Clock, MapPin, HardDrive, Maximize, AlignCenter, RotateCcw
 } from 'lucide-react';
 import { PostData } from '../types';
+import { formatOriginTimestamp } from '../utils/formatters';
 import {
   BlockType,
   EditorBlock,
@@ -1191,16 +1192,25 @@ export const FullScreenMarkdownEditor: React.FC<FullScreenMarkdownEditorProps> =
 
             {isRawPane && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100/50 border border-amber-200/80">
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100/50 border border-amber-200/80 min-w-0">
                   <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
                   <input
                     aria-label="Origin note date and time"
                     type="text"
                     value={post.rawNoteDate}
                     onChange={(e) => onChange({ rawNoteDate: e.target.value })}
-                    placeholder="Date / Time"
-                    className="w-full bg-transparent text-xs text-amber-950 placeholder-amber-700/50 focus:outline-none"
+                    placeholder="Auto-set when you start writing..."
+                    className="w-full min-w-0 bg-transparent text-xs text-amber-950 placeholder-amber-700/50 focus:outline-none"
                   />
+                  <button
+                    type="button"
+                    onClick={() => onChange({ rawNoteDate: formatOriginTimestamp() })}
+                    title="Reset date & time to current time"
+                    aria-label="Reset origin note date and time to current time"
+                    className="p-1 rounded-md text-amber-700/75 hover:text-amber-950 hover:bg-amber-200/60 transition shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
                 </div>
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100/50 border border-amber-200/80">
                   <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />

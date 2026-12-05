@@ -28,7 +28,7 @@ export function loadWorkingDraft(): StoredWorkingDraft | null {
       authorHandle: typeof p.authorHandle === 'string' ? p.authorHandle : '@yourhandle',
       authorTitle: typeof p.authorTitle === 'string' ? p.authorTitle : 'Writer & Creator',
       authorAvatar: typeof p.authorAvatar === 'string' ? p.authorAvatar : '',
-      rawNoteDate: typeof p.rawNoteDate === 'string' ? p.rawNoteDate : 'Just now',
+      rawNoteDate: typeof p.rawNoteDate === 'string' && p.rawNoteDate !== 'Just now' ? p.rawNoteDate : '',
       rawNoteContext: typeof p.rawNoteContext === 'string' ? p.rawNoteContext : '',
       tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === 'string') : ['#OriginalThinking', '#Authenticity'],
       createdAt: typeof p.createdAt === 'string' ? p.createdAt : new Date().toISOString(),
