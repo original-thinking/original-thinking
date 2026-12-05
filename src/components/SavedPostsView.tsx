@@ -694,7 +694,22 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      onOpenInStudio(selectedEntry.post!);
+                      const currentRepoObj = repos.find((r) => r.full_name === selectedRepoFullName);
+                      const ownerRepo = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
+                      const isViewingPublic = currentRepoObj ? !currentRepoObj.private : selectedRepoFullName === publicRepo;
+                      const derivedShareUrl =
+                        selectedEntry.post!.publicShareUrl ||
+                        (isViewingPublic && ownerRepo
+                          ? buildShareablePostUrl(ownerRepo.owner, ownerRepo.repo, selectedEntry.file.id, resolvedBranch)
+                          : undefined);
+
+                      onOpenInStudio({
+                        ...selectedEntry.post!,
+                        publishedRepo:
+                          selectedEntry.post!.publishedRepo ||
+                          (isViewingPublic ? selectedRepoFullName : undefined),
+                        publicShareUrl: derivedShareUrl,
+                      });
                       onClose();
                     }}
                     className="h-9 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"

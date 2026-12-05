@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Brain, Share2, BookOpen, Send, ChevronDown,
-  FolderGit2, Menu, X, Check, Sparkles
+  Brain, BookOpen, ChevronDown, FolderGit2, Menu, X, Check, Sparkles
 } from 'lucide-react';
 import { GithubIcon } from './icons/GithubIcon';
 import { samplePresets } from '../data/samplePresets';
@@ -11,8 +10,6 @@ import { GitHubUser } from '../services/githubStorage';
 interface NavbarProps {
   currentPost: PostData;
   onSelectPreset: (post: PostData) => void;
-  onOpenExport: () => void;
-  onOpenPublish: () => void;
   onOpenGitHubSync: () => void;
   onOpenSavedPosts: () => void;
   githubUser: GitHubUser | null;
@@ -21,8 +18,6 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   currentPost,
   onSelectPreset,
-  onOpenExport,
-  onOpenPublish,
   onOpenGitHubSync,
   onOpenSavedPosts,
   githubUser,
@@ -101,6 +96,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ? 'bg-slate-800 border-indigo-500/50 text-white'
                   : 'bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-slate-800 hover:text-white'
               }`}
+              title="Browse and load example dual-layer posts"
             >
               <BookOpen className="w-3.5 h-3.5 text-indigo-400" />
               <span>Examples</span>
@@ -152,26 +148,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Saved Posts</span>
             </button>
           )}
-
-          {/* Copy & Export */}
-          <button
-            type="button"
-            onClick={onOpenExport}
-            className={`${menuButtonClass} bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-slate-800 hover:text-white`}
-            title="Copy formatted text, download PDF carousel, or copy embed code"
-          >
-            <Share2 className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Copy & Export</span>
-          </button>
         </nav>
 
-        {/* SPACER: Separates menu options cleanly from right-side Account Bubble + 1-Click Post */}
+        {/* SPACER: Separates menu options cleanly from right-side Connected Account Bubble */}
         <div className="flex-1" />
 
-        {/* RIGHT: Connected Account Display Bubble + Single 1-Click Post CTA */}
+        {/* RIGHT: Connected Account Display Bubble */}
         <div className="flex items-center gap-2.5 shrink-0">
-          
-          {/* Connected Account Display Bubble (GitHub Repo Storage) */}
           <button
             type="button"
             onClick={onOpenGitHubSync}
@@ -182,8 +165,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
             title={
               githubUser
-                ? `Connected to GitHub as @${githubUser.login} — click to manage account & target repo`
-                : 'Connect GitHub account and choose target repo'
+                ? `Connected to GitHub as @${githubUser.login} — click to manage account & target repos`
+                : 'Connect GitHub account and choose Private Drafts & Public Share repos'
             }
           >
             {githubUser ? (
@@ -194,7 +177,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   alt={githubUser.login}
                   className="w-5 h-5 rounded-full object-cover ring-1 ring-slate-600"
                 />
-                <span className="hidden sm:inline max-w-[110px] truncate">@{githubUser.login}</span>
+                <span className="hidden sm:inline max-w-[120px] truncate">@{githubUser.login}</span>
               </>
             ) : (
               <>
@@ -202,16 +185,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="hidden sm:inline">Connect GitHub</span>
               </>
             )}
-          </button>
-
-          {/* SINGLE 1-CLICK POST BUTTON */}
-          <button
-            type="button"
-            onClick={onOpenPublish}
-            className="h-9 px-3.5 rounded-lg bg-gradient-to-r from-blue-600 via-indigo-600 to-amber-500 hover:from-blue-500 hover:to-amber-400 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-md shadow-indigo-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
-          >
-            <Send className="w-3.5 h-3.5 shrink-0" />
-            <span>1-Click Post</span>
           </button>
 
           {/* Mobile / Tablet Hamburger Button */}
@@ -269,33 +242,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {githubUser && (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenSavedPosts();
-                  setMobileMenuOpen(false);
-                }}
-                className="h-10 px-3.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-medium text-slate-200 hover:bg-slate-800 flex items-center gap-2 transition"
-              >
-                <FolderGit2 className="w-4 h-4 text-amber-400" />
-                <span>Saved Posts</span>
-              </button>
-            )}
-
+          {githubUser && (
             <button
               type="button"
               onClick={() => {
-                onOpenExport();
+                onOpenSavedPosts();
                 setMobileMenuOpen(false);
               }}
-              className="h-10 px-3.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-medium text-slate-200 hover:bg-slate-800 flex items-center gap-2 transition"
+              className="w-full h-10 px-3.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-medium text-slate-200 hover:bg-slate-800 flex items-center gap-2 transition"
             >
-              <Share2 className="w-4 h-4 text-indigo-400" />
-              <span>Copy & Export</span>
+              <FolderGit2 className="w-4 h-4 text-amber-400" />
+              <span>Saved Posts</span>
             </button>
-          </div>
+          )}
         </div>
       )}
     </header>

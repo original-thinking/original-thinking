@@ -15,7 +15,18 @@ import {
 } from './types';
 import { loadAuthorProfile, saveAuthorProfile } from './utils/profileStorage';
 import { GitHubUser, validateGitHubToken } from './services/githubStorage';
-import { Eye, Edit3, Plus, Save, Globe } from 'lucide-react';
+import { Eye, Edit3, Plus, Save, Globe, Share, Send, AlertTriangle } from 'lucide-react';
+
+function getPostEditorSnapshot(post: PostData): string {
+  return JSON.stringify({
+    title: post.title,
+    polishedContent: post.polishedContent,
+    rawContent: post.rawContent,
+    rawNoteDate: post.rawNoteDate,
+    rawNoteContext: post.rawNoteContext,
+    tags: post.tags,
+  });
+}
 
 function applySavedProfileToPost(post: PostData): PostData {
   const saved = loadAuthorProfile();
@@ -63,6 +74,14 @@ export const App: React.FC = () => {
       createdAt: new Date().toISOString(),
     })
   );
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
+    getPostEditorSnapshot(
+      applySavedProfileToPost({
+        ...samplePresets[0],
+        createdAt: new Date().toISOString(),
+      })
+    )
+  );
   // Default landing page: Dual-Pane Input Studio
   const [activeTab, setActiveTab] = useState<'editor' | 'simulator'>('editor');
   const [deviceMode, setDeviceMode] = useState<DeviceMode>('desktop');
@@ -72,6 +91,7 @@ export const App: React.FC = () => {
   const [isSaveOpen, setIsSaveOpen] = useState(false);
   const [isPublicPublishOpen, setIsPublicPublishOpen] = useState(false);
   const [isSavedPostsOpen, setIsSavedPostsOpen] = useState(false);
+  const [showUnsavedNewConfirm, setShowUnsavedNewConfirm] = useState(false);
 
   const [githubUser, setGithubUser] = useState<GitHubUser | null>(null);
   const [isProfileSaved, setIsProfileSaved] = useState<boolean>(() => Boolean(loadAuthorProfile()));
@@ -187,6 +207,10 @@ export const App: React.FC = () => {
         setIsProfileSaved(true);
       }
 
+      if (updated.savedAt !== undefined) {
+        setSavedSnapshot(getPostEditorSnapshot(next));
+      }
+
       return next;
     });
   };
@@ -206,12 +230,14 @@ export const App: React.FC = () => {
   };
 
   const handleSelectPreset = (preset: PostData) => {
-    setCurrentPost(
-      applySavedProfileToPost({
-        ...preset,
-        createdAt: new Date().toISOString(),
-      })
-    );
+    const nextPost = applySavedProfileToPost({
+      ...preset,
+      publishedRepo: undefined,
+      publicShareUrl: undefined,
+      createdAt: new Date().toISOString(),
+    });
+    setCurrentPost(nextPost);
+    setSavedSnapshot(getPostEditorSnapshot(nextPost));
   };
 
   const handleConnect = async (platform: 'linkedin' | 'x') => {
@@ -259,26 +285,45 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleNewDraft = () => {
-    setCurrentPost((prev) =>
-      applySavedProfileToPost({
-        id: `draft-${Date.now()}`,
-        title: '',
-        polishedContent: '',
-        rawContent: '',
-        authorName: prev.authorName,
-        authorHandle: prev.authorHandle,
-        authorTitle: prev.authorTitle,
-        authorAvatar: prev.authorAvatar,
-        rawNoteDate: 'Just now',
-        rawNoteContext: '',
-        createdAt: new Date().toISOString(),
-        artifactsGenerated: [],
-        socialPosts: [],
-        tags: ['#OriginalThinking', '#Authenticity'],
-      })
-    );
+  const hasEditorContent = Boolean(
+    currentPost.title.trim() ||
+    currentPost.polishedContent.trim() ||
+    currentPost.rawContent.trim()
+  );
+  const hasUnsavedChanges = getPostEditorSnapshot(currentPost) !== savedSnapshot;
+  const isAlreadyPublic = Boolean(currentPost.publicShareUrl || currentPost.publishedRepo);
+
+  const executeNewDraft = () => {
+    const blankPost = applySavedProfileToPost({
+      id: `draft-${Date.now()}`,
+      title: '',
+      polishedContent: '',
+      rawContent: '',
+      authorName: currentPost.authorName,
+      authorHandle: currentPost.authorHandle,
+      authorTitle: currentPost.authorTitle,
+      authorAvatar: currentPost.authorAvatar,
+      rawNoteDate: 'Just now',
+      rawNoteContext: '',
+      createdAt: new Date().toISOString(),
+      publishedRepo: undefined,
+      publicShareUrl: undefined,
+      artifactsGenerated: [],
+      socialPosts: [],
+      tags: ['#OriginalThinking', '#Authenticity'],
+    });
+    setCurrentPost(blankPost);
+    setSavedSnapshot(getPostEditorSnapshot(blankPost));
+    setShowUnsavedNewConfirm(false);
     setActiveTab('editor');
+  };
+
+  const handleClickNewDraft = () => {
+    if (hasEditorContent && hasUnsavedChanges) {
+      setShowUnsavedNewConfirm(true);
+    } else {
+      executeNewDraft();
+    }
   };
 
   const handleExitPublicReader = (loadedPost?: PostData) => {
@@ -286,6 +331,7 @@ export const App: React.FC = () => {
     setPublicViewParams(null);
     if (loadedPost) {
       setCurrentPost(loadedPost);
+      setSavedSnapshot(getPostEditorSnapshot(loadedPost));
       setActiveTab('editor');
     }
   };
@@ -309,8 +355,6 @@ export const App: React.FC = () => {
       <Navbar
         currentPost={currentPost}
         onSelectPreset={handleSelectPreset}
-        onOpenExport={() => setIsExportOpen(true)}
-        onOpenPublish={() => setIsPublishOpen(true)}
         onOpenGitHubSync={() => setIsGitHubSyncOpen(true)}
         onOpenSavedPosts={() => setIsSavedPostsOpen(true)}
         githubUser={githubUser}
@@ -320,7 +364,7 @@ export const App: React.FC = () => {
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
         
         {/* Workspace Mode Navigation Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-800">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-slate-800">
           
           <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 p-1 bg-slate-900 border border-slate-800 rounded-xl w-full sm:w-auto">
             <button
@@ -350,37 +394,109 @@ export const App: React.FC = () => {
             </button>
           </div>
 
-          {/* New, Save (Private Draft) & Make Public Actions */}
+          {/* 5 Ordered Actions: 1. New, 2. Save, 3. Make Public, 4. Copy & Export, 5. 1-Click Post */}
           <div className="flex items-center justify-end gap-2 text-xs flex-wrap">
-            <button
-              type="button"
-              onClick={handleNewDraft}
-              className="h-9 px-3 rounded-lg bg-slate-900 border border-slate-700/80 text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white inline-flex items-center gap-1.5 transition whitespace-nowrap"
-              title="Start a new blank post"
-            >
-              <Plus className="w-3.5 h-3.5 text-emerald-400" />
-              <span>New</span>
-            </button>
+            {/* 1. New */}
+            <div className="relative group">
+              <button
+                type="button"
+                onClick={handleClickNewDraft}
+                className="h-9 px-3 rounded-lg bg-slate-900 border border-slate-700/80 text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white inline-flex items-center gap-1.5 transition whitespace-nowrap"
+                title="Create a new blank post"
+              >
+                <Plus className="w-3.5 h-3.5 text-emerald-400" />
+                <span>New</span>
+              </button>
+              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 whitespace-nowrap shadow-xl z-40">
+                Create a new blank post
+              </div>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => setIsSaveOpen(true)}
-              className="h-9 px-3.5 rounded-lg bg-slate-900 border border-amber-500/40 text-xs font-semibold text-amber-300 hover:bg-amber-500/15 hover:text-amber-200 inline-flex items-center gap-1.5 transition whitespace-nowrap"
-              title="Save or update draft in your Private GitHub Repo"
-            >
-              <Save className="w-3.5 h-3.5 text-amber-400" />
-              <span>Save</span>
-            </button>
+            {/* 2. Save (Save icon, greyed out when no changes) */}
+            <div className="relative group">
+              <button
+                type="button"
+                disabled={!hasUnsavedChanges}
+                onClick={() => setIsSaveOpen(true)}
+                aria-label="Save draft to Private GitHub Repo"
+                title={
+                  hasUnsavedChanges
+                    ? 'Save or update draft in your Private GitHub Repo'
+                    : 'No unsaved changes in editor'
+                }
+                className={`h-9 w-9 rounded-lg border inline-flex items-center justify-center transition ${
+                  hasUnsavedChanges
+                    ? 'bg-slate-900 border-amber-500/40 text-amber-400 hover:bg-amber-500/15 hover:text-amber-300'
+                    : 'bg-slate-900/50 border-slate-800 text-slate-600 cursor-not-allowed'
+                }`}
+              >
+                <Save className="w-4 h-4" />
+              </button>
+              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 whitespace-nowrap shadow-xl z-40">
+                {hasUnsavedChanges
+                  ? 'Save: Commit draft to your Private GitHub Repo'
+                  : 'Save: No unsaved changes in editor'}
+              </div>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => setIsPublicPublishOpen(true)}
-              className="h-9 px-3.5 rounded-lg bg-slate-900 border border-emerald-500/40 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/15 hover:text-emerald-200 inline-flex items-center gap-1.5 transition whitespace-nowrap"
-              title="Save or update directly to your Public GitHub Repo & create shareable link"
-            >
-              <Globe className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Make Public</span>
-            </button>
+            {/* 3. Make Public (unclickable if already made public) */}
+            <div className="relative group">
+              <button
+                type="button"
+                disabled={isAlreadyPublic}
+                onClick={() => setIsPublicPublishOpen(true)}
+                title={
+                  isAlreadyPublic
+                    ? `Already made public (${currentPost.publishedRepo || 'Public Repo'})`
+                    : 'Publish to Public GitHub Repo & create a zero-login shareable link'
+                }
+                className={`h-9 px-3.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition whitespace-nowrap ${
+                  isAlreadyPublic
+                    ? 'bg-slate-900/50 border-slate-800 text-slate-500 cursor-not-allowed opacity-60'
+                    : 'bg-slate-900 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/15 hover:text-emerald-200'
+                }`}
+              >
+                <Globe className={`w-3.5 h-3.5 ${isAlreadyPublic ? 'text-slate-500' : 'text-emerald-400'}`} />
+                <span>{isAlreadyPublic ? 'Made Public' : 'Make Public'}</span>
+              </button>
+              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 whitespace-nowrap shadow-xl z-40">
+                {isAlreadyPublic
+                  ? 'Already published to your Public GitHub Repo'
+                  : 'Make Public: Move to Public Repo & create shareable link'}
+              </div>
+            </div>
+
+            {/* 4. Copy & Export (Export icon) */}
+            <div className="relative group">
+              <button
+                type="button"
+                onClick={() => setIsExportOpen(true)}
+                aria-label="Copy and Export post"
+                title="Copy & Export: Copy formatted LinkedIn/X text, download PDF carousel, or copy embed code"
+                className="h-9 w-9 rounded-lg bg-slate-900 border border-slate-700/80 text-indigo-400 hover:bg-slate-800 hover:text-indigo-300 inline-flex items-center justify-center transition"
+              >
+                <Share className="w-4 h-4" />
+              </button>
+              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 whitespace-nowrap shadow-xl z-40">
+                Copy &amp; Export: Copy text, download PDF carousel, or get embed link
+              </div>
+            </div>
+
+            {/* 5. 1-Click Post */}
+            <div className="relative group">
+              <button
+                type="button"
+                onClick={() => setIsPublishOpen(true)}
+                title="1-Click Post: Publish directly to connected LinkedIn & X accounts"
+                className="h-9 px-3.5 rounded-lg bg-gradient-to-r from-blue-600 via-indigo-600 to-amber-500 hover:from-blue-500 hover:to-amber-400 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-md shadow-indigo-600/30 transition-all hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
+              >
+                <Send className="w-3.5 h-3.5 shrink-0" />
+                <span>1-Click Post</span>
+              </button>
+              <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 whitespace-nowrap shadow-xl z-40">
+                1-Click Post: Publish directly to LinkedIn &amp; X
+              </div>
+            </div>
           </div>
 
         </div>
@@ -470,9 +586,48 @@ export const App: React.FC = () => {
           githubUser={githubUser}
           onOpenInStudio={(post) => {
             setCurrentPost(post);
+            setSavedSnapshot(getPostEditorSnapshot(post));
             setActiveTab('editor');
           }}
         />
+      )}
+
+      {/* Unsaved Changes Warning Modal when clicking New */}
+      {showUnsavedNewConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
+          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
+            <div className="p-5 space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-white">Unsaved Changes</h3>
+                  <p className="text-xs text-slate-400">Your current editor content has not been saved.</p>
+                </div>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Are you sure you want to start a new blank post? Any unsaved edits in the current editor will be lost.
+              </p>
+            </div>
+            <div className="px-5 py-3.5 bg-slate-950/60 border-t border-slate-800 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowUnsavedNewConfirm(false)}
+                className="h-9 px-3.5 rounded-lg bg-slate-800 hover:bg-slate-750 border border-slate-700 text-xs font-medium text-slate-200 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={executeNewDraft}
+                className="h-9 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition"
+              >
+                Discard &amp; Start New
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
     </div>
