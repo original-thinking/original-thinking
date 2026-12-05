@@ -6,8 +6,8 @@ import {
 } from 'lucide-react';
 import { PostData, GitCommitRecord } from '../types';
 import {
-  GitHubUser, GitHubRepo, GitHubSavedFile,
-  listUserRepos, getRepoInfo, getRepoBranchStatus, listPostsFromGitHubRepo,
+  GitHubUser, GitHubSavedFile,
+  listUserRepos, getRepoBranchStatus, listPostsFromGitHubRepo,
   loadPostFromGitHubRepoWithBranch, listFileCommits, deletePostFromGitHubRepo,
   getStoredDraftsRepo, getStoredPublicRepo, parseOwnerAndRepo,
   publishDraftToPublicRepo, buildShareablePostUrl, normalizeShareablePostUrl
@@ -42,7 +42,6 @@ interface PendingFileDescriptor {
   file: GitHubSavedFile;
 }
 
-const ALL_REPOS_FILTER = '__all__';
 const PAGE_SIZE = 10;
 const INITIAL_PREFETCH_CAP = 50;
 const FETCH_MORE_BATCH_SIZE = 20;
@@ -113,11 +112,10 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
   onOpenInStudio,
 }) => {
   const [token] = useState<string>(() => localStorage.getItem('ot_gh_token') || '');
-  const [repos, setRepos] = useState<GitHubRepo[]>([]);
-  const [reposReady, setReposReady] = useState(false);
   const draftsRepo = getStoredDraftsRepo();
   const publicRepo = getStoredPublicRepo();
-  const [selectedRepoFilter, setSelectedRepoFilter] = useState<string>(ALL_REPOS_FILTER);
+  const [fallbackRepo, setFallbackRepo] = useState<string>('');
+  const [reposReady, setReposReady] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | PostStatus>('all');
 
   const [entries, setEntries] = useState<LoadedPostEntry[]>([]);
@@ -208,7 +206,7 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
     [token, githubUser.login]
   );
 
-  // Load accessible repositories when view opens
+  // Resolve target repositories when view opens (fall back to user repos only if neither is configured)
   useEffect(() => {
     if (!isOpen || !token) {
       setReposReady(false);
@@ -220,43 +218,25 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
     setSuccessMsg('');
     setErrorMsg('');
 
+    const configuredDrafts = getStoredDraftsRepo();
+    const configuredPublic = getStoredPublicRepo();
+    if (configuredDrafts || configuredPublic) {
+      setFallbackRepo('');
+      setReposReady(true);
+      return;
+    }
+
     (async () => {
       try {
         const fetchedRepos = await listUserRepos(token);
         if (cancelled) return;
-        let working = [...fetchedRepos];
-
-        const ensureStored = async (stored: string) => {
-          if (!stored) return '';
-          const matched = working.find((r) => r.full_name === stored || r.name === stored);
-          if (matched) return matched.full_name;
-          const parts = parseOwnerAndRepo(stored, githubUser.login);
-          if (parts) {
-            try {
-              const direct = await getRepoInfo(token, parts.owner, parts.repo);
-              working = [direct, ...working.filter((r) => r.id !== direct.id)];
-              return direct.full_name;
-            } catch {
-              return '';
-            }
-          }
-          return '';
-        };
-
-        const resolvedDrafts = await ensureStored(getStoredDraftsRepo());
-        const resolvedPublic = await ensureStored(getStoredPublicRepo());
-        if (cancelled) return;
-        setRepos(working);
-
-        if (resolvedDrafts || resolvedPublic) {
-          setSelectedRepoFilter(ALL_REPOS_FILTER);
-        } else if (working.length > 0) {
-          const preferred = working.find(
+        if (fetchedRepos.length > 0) {
+          const preferred = fetchedRepos.find(
             (r) => r.name.toLowerCase().includes('thinking') || r.name.toLowerCase().includes('posts')
           );
-          setSelectedRepoFilter((preferred || working[0]).full_name);
+          setFallbackRepo((preferred || fetchedRepos[0]).full_name);
         } else {
-          setSelectedRepoFilter('');
+          setFallbackRepo('');
         }
         setReposReady(true);
       } catch (err: any) {
@@ -270,22 +250,21 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, token, githubUser.login]);
+  }, [isOpen, token]);
 
-  // Load posts from selected repo(s), sort chronologically, and show first 10 items
+  // Load posts from both Drafts and Published repos simultaneously, sort chronologically, and show first 10 items
   const fetchAllPostsIndex = useCallback(async () => {
     if (!token) return;
     const activeDraftsRepo = getStoredDraftsRepo();
     const activePublicRepo = getStoredPublicRepo();
 
     const targetRepoNames: string[] = [];
-    if (selectedRepoFilter === ALL_REPOS_FILTER) {
-      if (activeDraftsRepo) targetRepoNames.push(activeDraftsRepo);
-      if (activePublicRepo && !targetRepoNames.includes(activePublicRepo)) {
-        targetRepoNames.push(activePublicRepo);
-      }
-    } else if (selectedRepoFilter) {
-      targetRepoNames.push(selectedRepoFilter);
+    if (activeDraftsRepo) targetRepoNames.push(activeDraftsRepo);
+    if (activePublicRepo && !targetRepoNames.includes(activePublicRepo)) {
+      targetRepoNames.push(activePublicRepo);
+    }
+    if (targetRepoNames.length === 0 && fallbackRepo) {
+      targetRepoNames.push(fallbackRepo);
     }
 
     if (targetRepoNames.length === 0) {
@@ -309,12 +288,10 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
           const target = parseOwnerAndRepo(repoFullName, githubUser.login);
           if (!target) return { repoFullName, branch: 'main', files: [] as GitHubSavedFile[] };
 
-          const repoObj = repos.find((r) => r.full_name === repoFullName);
           const { branch, isEmpty } = await getRepoBranchStatus(
             token,
             target.owner,
-            target.repo,
-            repoObj?.default_branch
+            target.repo
           );
           if (isEmpty) {
             return { repoFullName, branch, files: [] as GitHubSavedFile[] };
@@ -381,13 +358,13 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
         setListLoading(false);
       }
     }
-  }, [token, selectedRepoFilter, repos, githubUser.login, loadDescriptorBatch]);
+  }, [token, fallbackRepo, githubUser.login, loadDescriptorBatch]);
 
   useEffect(() => {
-    if (isOpen && reposReady && selectedRepoFilter) {
+    if (isOpen && reposReady) {
       fetchAllPostsIndex();
     }
-  }, [isOpen, reposReady, selectedRepoFilter, fetchAllPostsIndex]);
+  }, [isOpen, reposReady, fetchAllPostsIndex]);
 
   // Fetch Git commit history when selecting a post
   useEffect(() => {
@@ -564,16 +541,9 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
         setSuccessMsg(`Moved to ${publicFullName} & created public link!`);
         setEntries((prev) => {
           const withoutOld = prev.filter((e) => e.key !== entry.key && e.key !== newKey);
-          if (selectedRepoFilter === ALL_REPOS_FILTER || selectedRepoFilter === publicFullName) {
-            return sortEntriesChronologically([movedEntry, ...withoutOld]);
-          }
-          return withoutOld;
+          return sortEntriesChronologically([movedEntry, ...withoutOld]);
         });
-        if (selectedRepoFilter === ALL_REPOS_FILTER || selectedRepoFilter === publicFullName) {
-          setSelectedEntryKey(newKey);
-        } else {
-          setSelectedEntryKey(null);
-        }
+        setSelectedEntryKey(newKey);
       } else {
         setSuccessMsg(`Published to ${publicFullName} & created public link!`);
         setEntries((prev) =>
@@ -701,41 +671,8 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
           </div>
         </div>
 
-        {/* Right Controls: Repo Selector & Refresh */}
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-          <select
-            aria-label="Select GitHub repository view"
-            value={selectedRepoFilter}
-            onChange={(e) => {
-              setSelectedRepoFilter(e.target.value);
-              setSuccessMsg('');
-            }}
-            className="h-9 text-xs bg-white border border-stone-300 rounded-xl px-2.5 text-teal-800 font-semibold focus:outline-none focus:border-teal-600 flex-1 sm:flex-initial max-w-[270px]"
-          >
-            {(draftsRepo || publicRepo) && (
-              <option value={ALL_REPOS_FILTER}>
-                All Posts (Drafts &amp; Published)
-              </option>
-            )}
-            {repos.map((r) => {
-              const roleTag =
-                r.full_name === draftsRepo && r.full_name === publicRepo
-                  ? '[Drafts & Public]'
-                  : r.full_name === draftsRepo
-                  ? '[Drafts]'
-                  : r.full_name === publicRepo
-                  ? '[Published]'
-                  : r.private
-                  ? '(Private)'
-                  : '(Public)';
-              return (
-                <option key={r.id} value={r.full_name}>
-                  {roleTag} {r.full_name}
-                </option>
-              );
-            })}
-          </select>
-
+        {/* Right Controls: Refresh */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={fetchAllPostsIndex}
