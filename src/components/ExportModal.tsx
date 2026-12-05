@@ -58,30 +58,30 @@ export const ExportModal: React.FC<ExportModalProps> = ({ post, isOpen, onClose 
   const embedCode = generateEmbedHtml(post);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
+      <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-gradient-to-tr from-indigo-500 to-amber-500 text-white">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 rounded-xl bg-gradient-to-tr from-indigo-500 to-amber-500 text-white shrink-0">
               <Share2 className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="font-bold text-base text-white">Copy & Export Hub</h3>
-              <p className="text-xs text-slate-400">Choose how you want to deploy this post</p>
+            <div className="min-w-0">
+              <h3 className="font-bold text-sm sm:text-base text-white truncate">Copy & Export Hub</h3>
+              <p className="text-[11px] sm:text-xs text-slate-400 truncate">Choose how you want to deploy this post</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Export Tabs */}
-        <div className="px-6 pt-4 border-b border-slate-800 flex items-center gap-2 overflow-x-auto">
+        <div className="px-4 sm:px-6 pt-3 sm:pt-4 border-b border-slate-800 flex items-center gap-2 overflow-x-auto">
           <button
             onClick={() => setActiveTab('linkedin')}
             className={`pb-3 px-3 text-xs font-semibold border-b-2 transition flex items-center gap-1.5 whitespace-nowrap ${
@@ -132,7 +132,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ post, isOpen, onClose 
         </div>
 
         {/* Modal Content */}
-        <div className="p-6 overflow-y-auto space-y-4">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
           
           {/* TAB 1: LINKEDIN TEXT */}
           {activeTab === 'linkedin' && (

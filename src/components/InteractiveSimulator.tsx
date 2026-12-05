@@ -1,17 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import {
   Sparkles, Brain, ThumbsUp, MessageSquare, Repeat2, Send,
-  Heart, Bookmark, BarChart2, Share, Globe, CheckCircle,
-  ArrowRight, ArrowLeft, RefreshCw, Layers, ShieldCheck, Eye
+  Heart, Bookmark, BarChart2, Globe, ArrowRight, ArrowLeft,
+  Layers, ShieldCheck, Smartphone, Monitor
 } from 'lucide-react';
 import { PostData, Platform, ToggleState, DeviceMode } from '../types';
 
 interface InteractiveSimulatorProps {
   post: PostData;
   deviceMode: DeviceMode;
+  onToggleDeviceMode?: () => void;
 }
 
-export const InteractiveSimulator: React.FC<InteractiveSimulatorProps> = ({ post, deviceMode }) => {
+export const InteractiveSimulator: React.FC<InteractiveSimulatorProps> = ({
+  post,
+  deviceMode,
+  onToggleDeviceMode,
+}) => {
   const [platform, setPlatform] = useState<Platform>('linkedin');
   const [toggleState, setToggleState] = useState<ToggleState>('polished');
   const [activeSlide, setActiveSlide] = useState<number>(1);
@@ -63,57 +68,81 @@ export const InteractiveSimulator: React.FC<InteractiveSimulatorProps> = ({ post
   return (
     <div className="flex flex-col gap-4">
       {/* Platform & Simulation Controls */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         {/* Platform Tabs */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800">
+        <div className="grid grid-cols-3 sm:inline-flex items-center gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800">
           <button
             onClick={() => setPlatform('linkedin')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
               platform === 'linkedin'
                 ? 'bg-blue-600 text-white shadow-md'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
             <span className="font-bold">in</span>
-            <span>LinkedIn Feed</span>
+            <span className="sm:hidden">LinkedIn</span>
+            <span className="hidden sm:inline">LinkedIn Feed</span>
           </button>
 
           <button
             onClick={() => setPlatform('x')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
               platform === 'x'
                 ? 'bg-slate-800 text-white shadow-md'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
             <span className="font-bold text-sm">𝕏</span>
-            <span>X (Twitter)</span>
+            <span className="sm:hidden">X</span>
+            <span className="hidden sm:inline">X (Twitter)</span>
           </button>
 
           <button
             onClick={() => setPlatform('embed')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
               platform === 'embed'
                 ? 'bg-amber-600 text-white shadow-md'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>Smart Embed Viewer</span>
+            <span className="sm:hidden">Embed</span>
+            <span className="hidden sm:inline">Smart Embed</span>
           </button>
         </div>
 
-        {/* PRIMARY INTERACTIVE TOGGLE SWITCH */}
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-slate-400 font-medium hidden sm:inline-flex items-center gap-1">
+        {/* PRIMARY INTERACTIVE TOGGLE SWITCH + DEVICE PREVIEW */}
+        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5">
+          {onToggleDeviceMode && (
+            <button
+              type="button"
+              onClick={onToggleDeviceMode}
+              className="hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 hover:text-white transition"
+              title={`Switch to ${deviceMode === 'desktop' ? 'Mobile' : 'Desktop'} Preview`}
+            >
+              {deviceMode === 'desktop' ? (
+                <>
+                  <Smartphone className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Mobile Width</span>
+                </>
+              ) : (
+                <>
+                  <Monitor className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Desktop Width</span>
+                </>
+              )}
+            </button>
+          )}
+
+          <span className="text-xs text-slate-400 font-medium hidden xl:inline-flex items-center gap-1">
             <span className="kbd px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300 font-mono border border-slate-700">T</span>
             Toggle View:
           </span>
 
-          <div className="relative inline-flex p-1 bg-slate-950 border border-slate-800 rounded-xl shadow-inner">
+          <div className="relative grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-1 bg-slate-950 border border-slate-800 rounded-xl shadow-inner">
             <button
               onClick={() => handleToggle('polished')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-300 ${
+              className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-300 whitespace-nowrap ${
                 toggleState === 'polished'
                   ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
                   : 'text-slate-400 hover:text-white'
@@ -125,21 +154,21 @@ export const InteractiveSimulator: React.FC<InteractiveSimulatorProps> = ({ post
 
             <button
               onClick={() => handleToggle('raw')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-300 ${
+              className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-300 whitespace-nowrap ${
                 toggleState === 'raw'
                   ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
               <Brain className="w-3.5 h-3.5 text-amber-200" />
-              <span>Raw Human Thinking</span>
+              <span>Raw Thinking</span>
             </button>
           </div>
         </div>
       </div>
 
       {/* FEED SIMULATOR WRAPPER */}
-      <div className="flex justify-center p-2 sm:p-6 bg-slate-950/80 border border-slate-800/80 rounded-2xl min-h-[640px] items-start">
+      <div className="flex justify-center p-2 sm:p-6 bg-slate-950/80 border border-slate-800/80 rounded-2xl min-h-[480px] sm:min-h-[600px] items-start">
         <div
           className={`w-full transition-all duration-300 ${
             deviceMode === 'mobile' ? 'max-w-[390px]' : 'max-w-[620px]'
@@ -185,28 +214,28 @@ export const InteractiveSimulator: React.FC<InteractiveSimulatorProps> = ({ post
               </div>
 
               {/* In-Feed Interactive Flip Header Banner */}
-              <div className="bg-slate-900/90 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-2 w-2 relative">
+              <div className="bg-slate-900/90 border-b border-slate-800 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="flex h-2 w-2 relative shrink-0">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
                   </span>
-                  <span className="text-[11px] font-medium text-slate-300">
+                  <span className="text-[11px] font-medium text-slate-300 hidden sm:inline">
                     Dual-Layer Post:
                   </span>
-                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full truncate ${
                     toggleState === 'polished' 
                       ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
                       : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                   }`}>
-                    {toggleState === 'polished' ? 'Slide 1: Polished Post' : 'Slide 2: Raw Human Origin'}
+                    {toggleState === 'polished' ? 'Slide 1: Polished Post' : 'Slide 2: Raw Origin'}
                   </span>
                 </div>
 
                 {/* Flip Slide Button (Simulating LinkedIn In-Feed Carousel) */}
                 <button
                   onClick={handleNextSlide}
-                  className="flex items-center gap-1 text-xs font-medium text-amber-400 hover:text-amber-300 bg-amber-400/10 hover:bg-amber-400/20 px-2.5 py-1 rounded-lg transition"
+                  className="flex items-center gap-1 text-xs font-medium text-amber-400 hover:text-amber-300 bg-amber-400/10 hover:bg-amber-400/20 px-2.5 py-1 rounded-lg transition shrink-0"
                   title="Click to flip slide right here in feed"
                 >
                   <span>{activeSlide === 1 ? 'Flip to Raw' : 'Flip to Polished'}</span>
@@ -282,26 +311,26 @@ export const InteractiveSimulator: React.FC<InteractiveSimulatorProps> = ({ post
               </div>
 
               {/* LinkedIn Interaction Bar */}
-              <div className="px-2 py-1 border-t border-slate-800 flex items-center justify-between text-xs font-semibold text-slate-400">
+              <div className="px-1 sm:px-2 py-1 border-t border-slate-800 grid grid-cols-4 gap-1 text-[11px] sm:text-xs font-semibold text-slate-400">
                 <button
                   onClick={handleLike}
-                  className={`flex-1 py-3 flex items-center justify-center gap-1.5 rounded-lg hover:bg-slate-800 transition ${
+                  className={`py-2.5 sm:py-3 flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg hover:bg-slate-800 transition ${
                     hasLiked ? 'text-blue-400 font-bold' : ''
                   }`}
                 >
-                  <ThumbsUp className="w-4 h-4" />
+                  <ThumbsUp className="w-4 h-4 shrink-0" />
                   <span>Like</span>
                 </button>
-                <button className="flex-1 py-3 flex items-center justify-center gap-1.5 rounded-lg hover:bg-slate-800 transition">
-                  <MessageSquare className="w-4 h-4" />
+                <button className="py-2.5 sm:py-3 flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg hover:bg-slate-800 transition">
+                  <MessageSquare className="w-4 h-4 shrink-0" />
                   <span>Comment</span>
                 </button>
-                <button className="flex-1 py-3 flex items-center justify-center gap-1.5 rounded-lg hover:bg-slate-800 transition">
-                  <Repeat2 className="w-4 h-4" />
+                <button className="py-2.5 sm:py-3 flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg hover:bg-slate-800 transition">
+                  <Repeat2 className="w-4 h-4 shrink-0" />
                   <span>Repost</span>
                 </button>
-                <button className="flex-1 py-3 flex items-center justify-center gap-1.5 rounded-lg hover:bg-slate-800 transition">
-                  <Send className="w-4 h-4" />
+                <button className="py-2.5 sm:py-3 flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg hover:bg-slate-800 transition">
+                  <Send className="w-4 h-4 shrink-0" />
                   <span>Send</span>
                 </button>
               </div>
@@ -435,25 +464,25 @@ export const InteractiveSimulator: React.FC<InteractiveSimulatorProps> = ({ post
               </div>
 
               {/* Embed Content */}
-              <div className="p-5 sm:p-6">
-                <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
-                  <div className="flex items-center gap-3">
+              <div className="p-4 sm:p-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-800">
+                  <div className="flex items-center gap-3 min-w-0">
                     <img
                       src={post.authorAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.authorName || 'User')}&background=4f46e5&color=fff`}
                       alt={post.authorName}
-                      className="w-10 h-10 rounded-full object-cover ring-2 ring-indigo-500/40"
+                      className="w-10 h-10 rounded-full object-cover ring-2 ring-indigo-500/40 shrink-0"
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(post.authorName || 'User')}&background=4f46e5&color=fff`;
                       }}
                     />
-                    <div>
-                      <h4 className="font-bold text-sm text-white">{post.authorName}</h4>
-                      <p className="text-xs text-slate-400">{post.authorHandle}</p>
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-sm text-white truncate">{post.authorName}</h4>
+                      <p className="text-xs text-slate-400 truncate">{post.authorHandle}</p>
                     </div>
                   </div>
 
                   {/* The Physical-Style Toggle Switch */}
-                  <div className="flex items-center gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                  <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 w-full sm:w-auto">
                     <button
                       onClick={() => handleToggle('polished')}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${

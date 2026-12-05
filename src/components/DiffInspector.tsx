@@ -9,28 +9,28 @@ interface DiffInspectorProps {
 
 export const DiffInspector: React.FC<DiffInspectorProps> = ({ post, metrics }) => {
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5 sm:space-y-6">
       
       {/* Metrics Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         
         {/* Score Card */}
-        <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center text-slate-950 font-bold text-lg shadow-md shadow-amber-500/20">
+        <div className="p-3.5 sm:p-4 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-3">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center text-slate-950 font-bold text-lg shadow-md shadow-amber-500/20 shrink-0">
             {metrics.authenticityScore}%
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold text-white">Authenticity Score</p>
             <p className="text-[11px] text-slate-400">Human vs AI ratio</p>
           </div>
         </div>
 
         {/* Word Count Shift */}
-        <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-indigo-400 font-bold text-sm">
+        <div className="p-3.5 sm:p-4 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-3">
+          <div className="min-w-[4rem] px-2.5 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-indigo-400 font-bold text-xs sm:text-sm whitespace-nowrap shrink-0">
             {metrics.humanWordCount} ➔ {metrics.polishedWordCount}
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold text-white">Word Transformation</p>
             <p className="text-[11px] text-slate-400">
               {metrics.polishedWordCount > metrics.humanWordCount
@@ -41,11 +41,11 @@ export const DiffInspector: React.FC<DiffInspectorProps> = ({ post, metrics }) =
         </div>
 
         {/* Cliché Shield */}
-        <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-emerald-400">
+        <div className="p-3.5 sm:p-4 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-3">
+          <div className="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-emerald-400 shrink-0">
             <ShieldCheck className="w-6 h-6" />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-semibold text-white">Trope Guard</p>
             <p className="text-[11px] text-slate-400">
               {metrics.aiFluffFiltered[0] === 'None detected (Clean rewrite)'

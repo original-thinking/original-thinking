@@ -22,6 +22,7 @@ interface GitHubSyncModalProps {
   githubUser: GitHubUser | null;
   onUserConnected: (user: GitHubUser) => void;
   onUserDisconnected: () => void;
+  initialTab?: 'sync' | 'browser';
 }
 
 export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
@@ -33,6 +34,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
   githubUser,
   onUserConnected,
   onUserDisconnected,
+  initialTab = 'sync',
 }) => {
   const [token, setToken] = useState<string>(() => localStorage.getItem('ot_gh_token') || '');
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
@@ -51,7 +53,14 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState<'sync' | 'browser'>('sync');
+  const [activeTab, setActiveTab] = useState<'sync' | 'browser'>(initialTab);
+
+  // Sync activeTab with initialTab when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
 
   // Keep filename slug synced with currentPost when modal opens or post changes (unless manually overridden)
   useEffect(() => {
@@ -306,28 +315,28 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
+      <div className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-slate-800 border border-slate-700 text-white">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 rounded-xl bg-slate-800 border border-slate-700 text-white shrink-0">
               <GithubIcon className="w-5 h-5 text-amber-400" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base text-white">GitHub Repo Post Storage</h3>
-                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-bold text-sm sm:text-base text-white truncate">GitHub Repo Post Storage</h3>
+                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hidden sm:inline-block">
                   GitHub Pages Native
                 </span>
               </div>
-              <p className="text-xs text-slate-400">Save and load your dual-layer posts directly from your GitHub repo</p>
+              <p className="text-[11px] sm:text-xs text-slate-400 truncate">Save and load dual-layer posts directly from your GitHub repo</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -335,7 +344,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
 
         {/* Tabs */}
         {githubUser && (
-          <div className="px-6 pt-3 border-b border-slate-800 flex items-center gap-2 bg-slate-950/30">
+          <div className="px-4 sm:px-6 pt-3 border-b border-slate-800 flex items-center gap-2 bg-slate-950/30 overflow-x-auto">
             <button
               onClick={() => setActiveTab('sync')}
               className={`pb-3 px-3 text-xs font-semibold border-b-2 transition flex items-center gap-1.5 ${
@@ -362,7 +371,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
         )}
 
         {/* Modal Content */}
-        <div className="p-6 overflow-y-auto space-y-4">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
           
           {/* Messages */}
           {errorMessage && (
@@ -596,11 +605,24 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
               {/* TAB 2: BROWSER */}
               {activeTab === 'browser' && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span>Saved in <strong>{selectedRepoFullName}/posts/</strong>:</span>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-400">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span>Repository:</span>
+                      <select
+                        value={selectedRepoFullName}
+                        onChange={(e) => handleSelectRepo(e.target.value)}
+                        className="text-xs bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-amber-300 font-medium focus:outline-none focus:border-amber-500 max-w-[230px]"
+                      >
+                        {repos.map((r) => (
+                          <option key={r.id} value={r.full_name}>
+                            {r.full_name} {r.private ? '(Private)' : '(Public)'}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     <button
                       onClick={fetchRepoPosts}
-                      className="hover:text-white flex items-center gap-1"
+                      className="hover:text-white flex items-center gap-1 self-start sm:self-auto"
                     >
                       <RefreshCw className="w-3 h-3" /> Refresh
                     </button>

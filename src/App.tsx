@@ -11,8 +11,7 @@ import { PostData, DeviceMode, AuthStatus } from './types';
 import { calculateDiffMetrics } from './utils/formatters';
 import { loadAuthorProfile, saveAuthorProfile } from './utils/profileStorage';
 import { GitHubUser, validateGitHubToken } from './services/githubStorage';
-import { Eye, Edit3, GitCompare, Send } from 'lucide-react';
-import { GithubIcon } from './components/icons/GithubIcon';
+import { Eye, Edit3, GitCompare, FolderGit2 } from 'lucide-react';
 
 function applySavedProfileToPost(post: PostData): PostData {
   const saved = loadAuthorProfile();
@@ -31,11 +30,13 @@ export const App: React.FC = () => {
   const [currentPost, setCurrentPost] = useState<PostData>(() =>
     applySavedProfileToPost(samplePresets[0])
   );
-  const [activeTab, setActiveTab] = useState<'simulator' | 'editor' | 'diff'>('simulator');
+  // Default landing page: Dual-Pane Input Studio
+  const [activeTab, setActiveTab] = useState<'editor' | 'simulator' | 'diff'>('editor');
   const [deviceMode, setDeviceMode] = useState<DeviceMode>('desktop');
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isPublishOpen, setIsPublishOpen] = useState(false);
   const [isGitHubSyncOpen, setIsGitHubSyncOpen] = useState(false);
+  const [githubModalTab, setGithubModalTab] = useState<'sync' | 'browser'>('sync');
 
   const [githubUser, setGithubUser] = useState<GitHubUser | null>(null);
   const [isProfileSaved, setIsProfileSaved] = useState<boolean>(() => Boolean(loadAuthorProfile()));
@@ -227,6 +228,11 @@ export const App: React.FC = () => {
     setActiveTab('editor');
   };
 
+  const openGitHubModal = (tab: 'sync' | 'browser') => {
+    setGithubModalTab(tab);
+    setIsGitHubSyncOpen(true);
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
       
@@ -236,89 +242,83 @@ export const App: React.FC = () => {
         onSelectPreset={handleSelectPreset}
         onOpenExport={() => setIsExportOpen(true)}
         onOpenPublish={() => setIsPublishOpen(true)}
-        onOpenGitHubSync={() => setIsGitHubSyncOpen(true)}
-        deviceMode={deviceMode}
-        onToggleDeviceMode={() => setDeviceMode(deviceMode === 'desktop' ? 'mobile' : 'desktop')}
+        onOpenGitHubSync={() => openGitHubModal('sync')}
+        onOpenSavedPosts={() => openGitHubModal('browser')}
         onNewDraft={handleNewDraft}
-        authStatus={authStatus}
         githubUser={githubUser}
       />
 
       {/* Main Workspace */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
         
         {/* Workspace Mode Navigation Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-800">
           
-          <div className="flex items-center gap-2 p-1 bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
-            <button
-              onClick={() => setActiveTab('simulator')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
-                activeTab === 'simulator'
-                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Eye className="w-4 h-4" />
-              <span>Live Post Simulator & Toggle</span>
-            </button>
-
+          <div className="grid grid-cols-3 sm:inline-flex items-center gap-1.5 p-1 bg-slate-900 border border-slate-800 rounded-xl w-full sm:w-auto">
             <button
               onClick={() => setActiveTab('editor')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition whitespace-nowrap ${
                 activeTab === 'editor'
                   ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Edit3 className="w-4 h-4" />
-              <span>Dual-Pane Input Studio</span>
+              <Edit3 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="sm:hidden">Studio</span>
+              <span className="hidden sm:inline">Dual-Pane Input Studio</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('simulator')}
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition whitespace-nowrap ${
+                activeTab === 'simulator'
+                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="sm:hidden">Simulator</span>
+              <span className="hidden sm:inline">Live Post Simulator & Toggle</span>
             </button>
 
             <button
               onClick={() => setActiveTab('diff')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition whitespace-nowrap ${
                 activeTab === 'diff'
                   ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <GitCompare className="w-4 h-4" />
-              <span>Diff & Authenticity</span>
+              <GitCompare className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="sm:hidden">Diff</span>
+              <span className="hidden sm:inline">Diff & Authenticity</span>
             </button>
           </div>
 
-          {/* Quick Actions */}
-          <div className="flex items-center gap-2.5 text-xs text-slate-400">
-            <button
-              onClick={() => setIsGitHubSyncOpen(true)}
-              className="text-xs font-medium text-slate-300 hover:text-white flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700 transition"
-              title="Save or load posts from your GitHub repo"
-            >
-              {githubUser ? (
-                <img src={githubUser.avatar_url} alt={githubUser.login} className="w-3.5 h-3.5 rounded-full object-cover" />
-              ) : (
-                <GithubIcon className="w-3.5 h-3.5 text-amber-400" />
-              )}
-              <span>{githubUser ? 'GitHub Sync' : 'GitHub Storage'}</span>
-            </button>
+          {/* Right Status & Quick Saved Posts Access */}
+          <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-400">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+              <span>Authenticity:</span>
+              <strong className="text-amber-400 font-bold">{metrics.authenticityScore}%</strong>
+            </span>
 
-            <button
-              onClick={() => setIsPublishOpen(true)}
-              className="text-xs font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1 bg-amber-400/10 px-3 py-1.5 rounded-lg border border-amber-400/20 transition hover:bg-amber-400/20"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>1-Click Post</span>
-            </button>
+            {githubUser && (
+              <button
+                type="button"
+                onClick={() => openGitHubModal('browser')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 hover:border-amber-500/40 text-xs font-medium text-slate-200 hover:text-amber-300 transition"
+                title="View saved posts from your connected GitHub account"
+              >
+                <FolderGit2 className="w-3.5 h-3.5 text-amber-400" />
+                <span>View Saved Posts</span>
+              </button>
+            )}
           </div>
 
         </div>
 
         {/* Dynamic View Tab Rendering */}
-        {activeTab === 'simulator' && (
-          <InteractiveSimulator post={currentPost} deviceMode={deviceMode} />
-        )}
-
         {activeTab === 'editor' && (
           <InputStudio
             post={currentPost}
@@ -329,6 +329,14 @@ export const App: React.FC = () => {
           />
         )}
 
+        {activeTab === 'simulator' && (
+          <InteractiveSimulator
+            post={currentPost}
+            deviceMode={deviceMode}
+            onToggleDeviceMode={() => setDeviceMode(deviceMode === 'desktop' ? 'mobile' : 'desktop')}
+          />
+        )}
+
         {activeTab === 'diff' && (
           <DiffInspector post={currentPost} metrics={metrics} />
         )}
@@ -336,7 +344,7 @@ export const App: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-900 bg-slate-950 py-4 text-center text-xs text-slate-500">
+      <footer className="border-t border-slate-900 bg-slate-950 py-4 px-4 text-center text-xs text-slate-500">
         <p>Original Thinking • Bridging AI-Polished Deliverables with Unfiltered Human Authenticity</p>
       </footer>
 
@@ -367,6 +375,7 @@ export const App: React.FC = () => {
         githubUser={githubUser}
         onUserConnected={handleGitHubConnected}
         onUserDisconnected={handleGitHubDisconnected}
+        initialTab={githubModalTab}
       />
 
     </div>

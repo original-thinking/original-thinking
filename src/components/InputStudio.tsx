@@ -28,25 +28,25 @@ export const InputStudio: React.FC<InputStudioProps> = ({
   const targetSlug = getDefaultPostSlug(post);
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col gap-5">
+    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 sm:p-5 shadow-xl flex flex-col gap-4 sm:gap-5">
       {/* Author Bar Accordion */}
       <div className="border border-slate-800 rounded-xl bg-slate-950/60 overflow-hidden">
         <button
           onClick={() => setShowAuthorSettings(!showAuthorSettings)}
-          className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-900/50 transition"
+          className="w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-900/50 transition"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <img
               src={post.authorAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.authorName || 'User')}&background=4f46e5&color=fff`}
               alt={post.authorName}
-              className="w-8 h-8 rounded-full object-cover ring-2 ring-indigo-500/30"
+              className="w-8 h-8 rounded-full object-cover ring-2 ring-indigo-500/30 shrink-0"
               onError={(e) => {
                 (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(post.authorName || 'User')}&background=4f46e5&color=fff`;
               }}
             />
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="text-xs font-semibold text-white">{post.authorName || 'Anonymous'}</p>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="text-xs font-semibold text-white truncate">{post.authorName || 'Anonymous'}</p>
                 {isGitHubConnected && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                     GitHub Avatar
@@ -58,11 +58,11 @@ export const InputStudio: React.FC<InputStudioProps> = ({
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-400 truncate max-w-[280px] sm:max-w-md">{post.authorTitle}</p>
+              <p className="text-[11px] text-slate-400 truncate max-w-[200px] sm:max-w-md">{post.authorTitle}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <span>Author & Bio</span>
+          <div className="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
+            <span className="hidden sm:inline">Author & Bio</span>
             {showAuthorSettings ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </div>
         </button>
@@ -178,7 +178,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({
           />
 
           {/* Polishing Guardrail Footer */}
-          <div className="mt-3 pt-3 border-t border-slate-800/60 flex items-center justify-between text-xs">
+          <div className="mt-3 pt-3 border-t border-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 text-slate-400">
               {metrics.aiFluffFiltered[0] === 'None detected (Clean rewrite)' ? (
                 <span className="flex items-center gap-1 text-emerald-400 text-[11px]">
@@ -265,7 +265,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({
           />
 
           {/* Authenticity Prompt Helper */}
-          <div className="mt-3 pt-3 border-t border-slate-800/60 flex items-center justify-between text-xs">
+          <div className="mt-3 pt-3 border-t border-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-[11px] text-slate-400 italic">
               💡 Tip: Include the real struggle or emotion to make the contrast pop.
             </span>
