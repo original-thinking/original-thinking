@@ -156,38 +156,40 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
           </div>
-
-          {/* Saved Posts from Connected GitHub Account */}
-          {githubUser && (
-            <button
-              type="button"
-              onClick={onOpenSavedPosts}
-              className={`${menuButtonClass} bg-white border-stone-200 text-stone-700 hover:bg-[#F4F1EA] hover:text-stone-900`}
-              title={`View saved posts from @${githubUser.login}'s GitHub repository`}
-            >
-              <FolderGit2 className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
-              <span>Saved Posts</span>
-            </button>
-          )}
-
-          {onBackToLanding && (
-            <button
-              type="button"
-              onClick={onBackToLanding}
-              className={`${menuButtonClass} bg-white border-stone-200 text-stone-700 hover:bg-[#F4F1EA] hover:text-stone-900`}
-              title="About Original Thinking"
-            >
-              <Info className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
-              <span>About</span>
-            </button>
-          )}
         </nav>
 
-        {/* SPACER: Separates menu options cleanly from right-side Connected Account Bubble */}
+        {/* SPACER: Separates left menu options cleanly from right-side actions & GitHub Bubble */}
         <div className="flex-1" />
 
-        {/* RIGHT: Connected Account Display Bubble */}
+        {/* RIGHT: Saved Posts, About & Connected Account Display Bubble */}
         <div className="flex items-center gap-2.5 shrink-0">
+          <div className="hidden lg:flex items-center gap-2.5">
+            {/* Saved Posts from Connected GitHub Account */}
+            {githubUser && (
+              <button
+                type="button"
+                onClick={onOpenSavedPosts}
+                className={`${menuButtonClass} bg-white border-stone-200 text-stone-700 hover:bg-[#F4F1EA] hover:text-stone-900`}
+                title={`View saved posts from @${githubUser.login}'s GitHub repository`}
+              >
+                <FolderGit2 className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+                <span>Saved Posts</span>
+              </button>
+            )}
+
+            {onBackToLanding && (
+              <button
+                type="button"
+                onClick={onBackToLanding}
+                className={`${menuButtonClass} bg-white border-stone-200 text-stone-700 hover:bg-[#F4F1EA] hover:text-stone-900`}
+                title="About Original Thinking"
+              >
+                <Info className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
+                <span>About</span>
+              </button>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={onOpenGitHubSync}
