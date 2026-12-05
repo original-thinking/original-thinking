@@ -263,13 +263,49 @@ export function parseOwnerAndRepo(
   return null;
 }
 
+/**
+ * Strips legacy `/original-thinking` GitHub Pages project subpath and trailing `/index.html`
+ * from shareable post URLs now that the site is hosted at the organization root.
+ */
+export function normalizeShareablePostUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.hostname === 'original-thinking.github.io' &&
+      (parsed.pathname === '/original-thinking' ||
+        parsed.pathname.startsWith('/original-thinking/'))
+    ) {
+      parsed.pathname =
+        parsed.pathname.replace(/^\/original-thinking(?=\/|$)/, '') || '/';
+    }
+    if (parsed.pathname.endsWith('/index.html')) {
+      parsed.pathname = parsed.pathname.slice(0, -'index.html'.length) || '/';
+    }
+    return parsed.toString();
+  } catch {
+    return trimmed;
+  }
+}
+
 export function buildShareablePostUrl(
   owner: string,
   repo: string,
   slug: string,
   branch?: string
 ): string {
-  const base = `${window.location.origin}${window.location.pathname}`;
+  let pathname = window.location.pathname || '/';
+  if (pathname.endsWith('/index.html')) {
+    pathname = pathname.slice(0, -'index.html'.length) || '/';
+  }
+  if (
+    window.location.hostname === 'original-thinking.github.io' &&
+    (pathname === '/original-thinking' || pathname.startsWith('/original-thinking/'))
+  ) {
+    pathname = pathname.replace(/^\/original-thinking(?=\/|$)/, '') || '/';
+  }
+  const base = `${window.location.origin}${pathname}`;
   const params = new URLSearchParams({
     u: owner,
     repo,
@@ -362,7 +398,10 @@ export function parseMarkdownToPost(markdown: string, fallbackId = 'loaded-post'
     const createdAt = getValue('createdAt') || getValue('savedAt') || undefined;
     const savedAt = getValue('savedAt') || undefined;
     const publishedRepo = getValue('publishedRepo') || undefined;
-    const publicShareUrl = getValue('publicShareUrl') || undefined;
+    const rawPublicShareUrl = getValue('publicShareUrl') || undefined;
+    const publicShareUrl = rawPublicShareUrl
+      ? normalizeShareablePostUrl(rawPublicShareUrl)
+      : undefined;
 
     const artifactsGenerated = getJsonArray<ArtifactRecord>('artifactsGenerated');
     const socialPosts = getJsonArray<SocialPublishRecord>('socialPosts');
@@ -954,17 +993,31 @@ export async function loadLatestSavedPost(
       });
 
       const newest = loaded[0];
-      const isPublic = !repoInfo.private || candidate.isPublicRepo;
-      const derivedShareUrl =
-        newest.post.publicShareUrl ||
-        (isPublic
-          ? buildShareablePostUrl(target.owner, target.repo, newest.file.id, branch)
-          : undefined);
+      const hasSeparatePublicRepo = Boolean(publicRepo && draftsRepo && publicRepo !== draftsRepo);
+      const staleDraftsRepoMeta =
+        !candidate.isPublicRepo &&
+        hasSeparatePublicRepo &&
+        newest.post.publishedRepo === draftsRepo;
+
+      const resolvedPublishedRepo = staleDraftsRepoMeta
+        ? undefined
+        : newest.post.publishedRepo ||
+          (candidate.isPublicRepo ? `${target.owner}/${target.repo}` : undefined);
+
+      const rawDerivedShareUrl = staleDraftsRepoMeta
+        ? undefined
+        : newest.post.publicShareUrl ||
+          (candidate.isPublicRepo
+            ? buildShareablePostUrl(target.owner, target.repo, newest.file.id, branch)
+            : undefined);
+
+      const derivedShareUrl = rawDerivedShareUrl
+        ? normalizeShareablePostUrl(rawDerivedShareUrl)
+        : undefined;
 
       return {
         ...newest.post,
-        publishedRepo:
-          newest.post.publishedRepo || (isPublic ? `${target.owner}/${target.repo}` : undefined),
+        publishedRepo: resolvedPublishedRepo,
         publicShareUrl: derivedShareUrl,
       };
     } catch {

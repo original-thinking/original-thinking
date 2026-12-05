@@ -1,4 +1,9 @@
 import { PostData } from '../types';
+import {
+  getStoredDraftsRepo,
+  getStoredPublicRepo,
+  normalizeShareablePostUrl,
+} from '../services/githubStorage';
 
 export interface StoredWorkingDraft {
   post: PostData;
@@ -19,6 +24,15 @@ export function loadWorkingDraft(): StoredWorkingDraft | null {
     }
 
     const p = parsed.post as Partial<PostData>;
+    const draftsRepo = getStoredDraftsRepo();
+    const publicRepo = getStoredPublicRepo();
+    const rawPublishedRepo = typeof p.publishedRepo === 'string' ? p.publishedRepo : undefined;
+    const isStaleDraftsPublicMeta = Boolean(
+      draftsRepo && publicRepo && draftsRepo !== publicRepo && rawPublishedRepo === draftsRepo
+    );
+    const rawPublicShareUrl =
+      !isStaleDraftsPublicMeta && typeof p.publicShareUrl === 'string' ? p.publicShareUrl : undefined;
+
     const normalizedPost: PostData = {
       id: typeof p.id === 'string' && p.id ? p.id : `draft-${Date.now()}`,
       title: typeof p.title === 'string' ? p.title : '',
@@ -33,8 +47,8 @@ export function loadWorkingDraft(): StoredWorkingDraft | null {
       tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === 'string') : ['#OriginalThinking', '#Authenticity'],
       createdAt: typeof p.createdAt === 'string' ? p.createdAt : new Date().toISOString(),
       savedAt: typeof p.savedAt === 'string' ? p.savedAt : undefined,
-      publishedRepo: typeof p.publishedRepo === 'string' ? p.publishedRepo : undefined,
-      publicShareUrl: typeof p.publicShareUrl === 'string' ? p.publicShareUrl : undefined,
+      publishedRepo: isStaleDraftsPublicMeta ? undefined : rawPublishedRepo,
+      publicShareUrl: rawPublicShareUrl ? normalizeShareablePostUrl(rawPublicShareUrl) : undefined,
       artifactsGenerated: Array.isArray(p.artifactsGenerated) ? p.artifactsGenerated : [],
       socialPosts: Array.isArray(p.socialPosts) ? p.socialPosts : [],
     };

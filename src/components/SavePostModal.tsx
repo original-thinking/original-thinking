@@ -10,7 +10,7 @@ import {
   GitHubUser, GitHubSavedFile,
   listPostsFromGitHubRepo, getRepoInfo, savePostToGitHubRepo,
   getDefaultPostSlug, slugifyTitle,
-  getStoredDraftsRepo, parseOwnerAndRepo
+  getStoredDraftsRepo, getStoredPublicRepo, parseOwnerAndRepo
 } from '../services/githubStorage';
 
 interface SavePostModalProps {
@@ -142,11 +142,28 @@ export const SavePostModal: React.FC<SavePostModalProps> = ({
     setCommittedUrl('');
 
     try {
+      const configuredPublicRepo = getStoredPublicRepo();
+      const shouldClearPublicMeta =
+        saveMode === 'create' ||
+        Boolean(
+          configuredPublicRepo &&
+            draftsRepoFullName !== configuredPublicRepo &&
+            currentPost.publishedRepo === draftsRepoFullName
+        );
+
+      const postForDraftSave: PostData = shouldClearPublicMeta
+        ? {
+            ...currentPost,
+            publishedRepo: undefined,
+            publicShareUrl: undefined,
+          }
+        : currentPost;
+
       const result = await savePostToGitHubRepo(
         activeToken,
         target.owner,
         target.repo,
-        currentPost,
+        postForDraftSave,
         defaultBranch,
         chosenSlug,
         {
@@ -158,7 +175,13 @@ export const SavePostModal: React.FC<SavePostModalProps> = ({
       onUpdatePost({
         id: result.slug,
         savedAt: new Date().toISOString(),
-        createdAt: currentPost.createdAt || new Date().toISOString(),
+        createdAt:
+          saveMode === 'create'
+            ? new Date().toISOString()
+            : currentPost.createdAt || new Date().toISOString(),
+        ...(shouldClearPublicMeta
+          ? { publishedRepo: undefined, publicShareUrl: undefined }
+          : {}),
       });
 
       setCommittedUrl(result.html_url);

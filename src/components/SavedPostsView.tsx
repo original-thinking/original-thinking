@@ -10,7 +10,7 @@ import {
   listUserRepos, getRepoInfo, getRepoBranchStatus, listPostsFromGitHubRepo,
   loadPostFromGitHubRepoWithBranch, listFileCommits, deletePostFromGitHubRepo,
   getStoredDraftsRepo, getStoredPublicRepo, parseOwnerAndRepo,
-  publishDraftToPublicRepo, buildShareablePostUrl
+  publishDraftToPublicRepo, buildShareablePostUrl, normalizeShareablePostUrl
 } from '../services/githubStorage';
 
 interface SavedPostsViewProps {
@@ -698,18 +698,46 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                     onClick={() => {
                       const currentRepoObj = repos.find((r) => r.full_name === selectedRepoFullName);
                       const ownerRepo = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
-                      const isViewingPublic = currentRepoObj ? !currentRepoObj.private : selectedRepoFullName === publicRepo;
-                      const derivedShareUrl =
-                        selectedEntry.post!.publicShareUrl ||
-                        (isViewingPublic && ownerRepo
+                      const isDedicatedPublicRepo =
+                        Boolean(
+                          publicRepo &&
+                            selectedRepoFullName === publicRepo &&
+                            selectedRepoFullName !== draftsRepo
+                        ) ||
+                        Boolean(
+                          !publicRepo &&
+                            currentRepoObj &&
+                            !currentRepoObj.private &&
+                            selectedRepoFullName !== draftsRepo
+                        );
+
+                      const hasValidExplicitPublicRepo = Boolean(
+                        selectedEntry.post!.publishedRepo &&
+                          (!draftsRepo ||
+                            !publicRepo ||
+                            draftsRepo === publicRepo ||
+                            selectedEntry.post!.publishedRepo !== draftsRepo)
+                      );
+
+                      const resolvedPublishedRepo = hasValidExplicitPublicRepo
+                        ? selectedEntry.post!.publishedRepo
+                        : isDedicatedPublicRepo
+                        ? selectedRepoFullName
+                        : undefined;
+
+                      const rawDerivedShareUrl =
+                        (hasValidExplicitPublicRepo ? selectedEntry.post!.publicShareUrl : undefined) ||
+                        (isDedicatedPublicRepo && ownerRepo
                           ? buildShareablePostUrl(ownerRepo.owner, ownerRepo.repo, selectedEntry.file.id, resolvedBranch)
                           : undefined);
 
+                      const derivedShareUrl = rawDerivedShareUrl
+                        ? normalizeShareablePostUrl(rawDerivedShareUrl)
+                        : undefined;
+
                       onOpenInStudio({
                         ...selectedEntry.post!,
-                        publishedRepo:
-                          selectedEntry.post!.publishedRepo ||
-                          (isViewingPublic ? selectedRepoFullName : undefined),
+                        publishedRepo: resolvedPublishedRepo,
                         publicShareUrl: derivedShareUrl,
                       });
                       onClose();
@@ -736,11 +764,12 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                 const currentRepoObj = repos.find((r) => r.full_name === selectedRepoFullName);
                 const ownerRepo = parseOwnerAndRepo(selectedRepoFullName, githubUser.login);
                 const isViewingPublic = currentRepoObj ? !currentRepoObj.private : selectedRepoFullName === publicRepo;
-                const shareUrl =
+                const rawShareUrl =
                   selectedEntry.post.publicShareUrl ||
                   (isViewingPublic && ownerRepo
                     ? buildShareablePostUrl(ownerRepo.owner, ownerRepo.repo, selectedEntry.file.id, resolvedBranch)
                     : '');
+                const shareUrl = rawShareUrl ? normalizeShareablePostUrl(rawShareUrl) : '';
 
                 if (!shareUrl) return null;
 
