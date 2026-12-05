@@ -15,7 +15,7 @@ import {
 import { calculateDiffMetrics } from './utils/formatters';
 import { loadAuthorProfile, saveAuthorProfile } from './utils/profileStorage';
 import { GitHubUser, validateGitHubToken } from './services/githubStorage';
-import { Eye, Edit3, GitCompare } from 'lucide-react';
+import { Eye, Edit3, GitCompare, Plus, Save } from 'lucide-react';
 
 function applySavedProfileToPost(post: PostData): PostData {
   const saved = loadAuthorProfile();
@@ -266,12 +266,10 @@ export const App: React.FC = () => {
       <Navbar
         currentPost={currentPost}
         onSelectPreset={handleSelectPreset}
-        onOpenSave={() => setIsSaveOpen(true)}
         onOpenExport={() => setIsExportOpen(true)}
         onOpenPublish={() => setIsPublishOpen(true)}
         onOpenGitHubSync={() => setIsGitHubSyncOpen(true)}
         onOpenSavedPosts={() => setIsSavedPostsOpen(true)}
-        onNewDraft={handleNewDraft}
         githubUser={githubUser}
       />
 
@@ -279,7 +277,7 @@ export const App: React.FC = () => {
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
         
         {/* Workspace Mode Navigation Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-800">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-slate-800">
           
           <div className="grid grid-cols-3 sm:inline-flex items-center gap-1.5 p-1 bg-slate-900 border border-slate-800 rounded-xl w-full sm:w-auto">
             <button
@@ -322,13 +320,35 @@ export const App: React.FC = () => {
             </button>
           </div>
 
-          {/* Authenticity Indicator */}
-          <div className="flex items-center justify-end gap-2 text-xs text-slate-400">
-            <span className="flex items-center gap-1.5">
+          {/* Same-Line Actions: Authenticity Score + New + Save */}
+          <div className="flex items-center justify-between sm:justify-end gap-2.5 text-xs">
+            <span className="flex items-center gap-1.5 text-slate-400 mr-1">
               <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
               <span>Authenticity:</span>
               <strong className="text-amber-400 font-bold">{metrics.authenticityScore}%</strong>
             </span>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleNewDraft}
+                className="h-9 px-3 rounded-lg bg-slate-900 border border-slate-700/80 text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white inline-flex items-center gap-1.5 transition whitespace-nowrap"
+                title="Start a new blank post"
+              >
+                <Plus className="w-3.5 h-3.5 text-emerald-400" />
+                <span>New</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsSaveOpen(true)}
+                className="h-9 px-3.5 rounded-lg bg-slate-900 border border-amber-500/40 text-xs font-semibold text-amber-300 hover:bg-amber-500/15 hover:text-amber-200 inline-flex items-center gap-1.5 transition whitespace-nowrap"
+                title="Save post to GitHub as new or update existing"
+              >
+                <Save className="w-3.5 h-3.5 text-amber-400" />
+                <span>Save</span>
+              </button>
+            </div>
           </div>
 
         </div>
