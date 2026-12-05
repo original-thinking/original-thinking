@@ -1,16 +1,27 @@
 import jsPDF from 'jspdf';
 import { PostData } from '../types';
+import { createZipBlob, dataUrlToUint8Array, triggerDownload } from './zipGenerator';
+
+export type CarouselPlatform = 'linkedin' | 'x';
+export type CarouselAspect = '4:5' | '1:1';
+
+export interface CarouselRenderOptions {
+  platform?: CarouselPlatform;
+  aspect?: CarouselAspect;
+}
 
 export interface CarouselSlide {
   dataUrl: string;
   label: string;
   kind: 'polished' | 'raw';
   pageNumber: number;
+  width: number;
+  height: number;
 }
 
 const SLIDE_W = 1080;
 const SLIDE_H = 1350;
-// Render at 1.5x for crisp retina previews & PDF output while keeping file size lean
+// Render at 1.5x for crisp retina previews & exports while keeping file size lean
 const SCALE = 1.5;
 
 interface TextSpan {
@@ -363,6 +374,43 @@ function paginateLines(lines: PositionedLine[], maxPageHeight: number): Position
   return pages.length > 0 ? pages : [[]];
 }
 
+/**
+ * Auto-scales font size down until parsed blocks fit on a single slide,
+ * appending an ellipsis on the final visible line only if the minimum font size still overflows.
+ */
+function fitBlocksToSinglePage(
+  ctx: CanvasRenderingContext2D,
+  blocks: ParsedBlock[],
+  maxWidth: number,
+  maxPageHeight: number,
+  startFontSize: number,
+  minFontSize: number,
+  baseFont: string,
+  monoFont: string
+): { pageLines: PositionedLine[]; fontSize: number } {
+  for (let size = startFontSize; size >= minFontSize; size--) {
+    const lines = layoutBlocks(ctx, blocks, maxWidth, size, baseFont, monoFont);
+    const pages = paginateLines(lines, maxPageHeight);
+    if (pages.length <= 1) {
+      return { pageLines: pages[0] || [], fontSize: size };
+    }
+  }
+
+  const fallbackLines = layoutBlocks(ctx, blocks, maxWidth, minFontSize, baseFont, monoFont);
+  const pages = paginateLines(fallbackLines, maxPageHeight);
+  const firstPage = (pages[0] || []).slice();
+  if (pages.length > 1 && firstPage.length > 0) {
+    const lastLine = firstPage[firstPage.length - 1];
+    ctx.font = getCanvasFont(baseFont, monoFont, minFontSize, {});
+    const ellipsisWidth = ctx.measureText(' ...').width;
+    lastLine.segments = [
+      ...lastLine.segments,
+      { text: ' ...', width: ellipsisWidth },
+    ];
+  }
+  return { pageLines: firstPage, fontSize: minFontSize };
+}
+
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -560,20 +608,32 @@ function drawAvatar(
   ctx.restore();
 }
 
-function createHiResCanvas(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+function createHiResCanvas(
+  slideW: number = SLIDE_W,
+  slideH: number = SLIDE_H
+): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(SLIDE_W * SCALE);
-  canvas.height = Math.round(SLIDE_H * SCALE);
+  canvas.width = Math.round(slideW * SCALE);
+  canvas.height = Math.round(slideH * SCALE);
   const ctx = canvas.getContext('2d')!;
   ctx.scale(SCALE, SCALE);
   return { canvas, ctx };
 }
 
 /**
- * Renders all carousel slides (Polished + Raw Human Origin, auto-paginated if long)
- * as high-resolution Data URLs for both live preview and PDF export.
+ * Renders carousel slides (Polished + Raw Human Origin, auto-paginated if long)
+ * as high-resolution PNG Data URLs for LinkedIn PDF or X multi-image carousels.
  */
-export async function renderLinkedInCarouselSlides(post: PostData): Promise<CarouselSlide[]> {
+export async function renderCarouselSlides(
+  post: PostData,
+  options: CarouselRenderOptions = {}
+): Promise<CarouselSlide[]> {
+  const platform: CarouselPlatform = options.platform ?? 'linkedin';
+  const aspect: CarouselAspect = options.aspect ?? '4:5';
+  const slideW = SLIDE_W;
+  const slideH = aspect === '1:1' ? 1080 : SLIDE_H;
+  const forceTwoSlides = platform === 'x';
+
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await document.fonts.ready;
   }
@@ -584,44 +644,87 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
   const serifFont = 'Merriweather, Georgia, serif';
   const monoFont = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
+  // Vertical layout metrics derived from slideH (matches 1350px 4:5 and adapts cleanly to 1080px 1:1)
+  const footerY = slideH - 130;
+  const footerCenterY = footerY + 38;
+  const polishedCardH = slideH - 446;
+  const rawCardH = slideH - 302;
+  const tagsY = footerY - 62;
+
   // Measure & paginate Polished content
-  const { ctx: measureCtx } = createHiResCanvas();
+  const { ctx: measureCtx } = createHiResCanvas(slideW, slideH);
 
   const polishedBlocks = parseContentBlocks(post.polishedContent || '(No polished content yet)');
   const polishedTitle =
     post.title?.trim() && post.title.trim() !== post.id ? post.title.trim() : '';
 
-  const polishedFontSize = (post.polishedContent || '').length > 900 ? 25 : 28;
-  const polishedTextMaxWidth = SLIDE_W - 200;
-  const polishedLines = layoutBlocks(
-    measureCtx,
-    polishedBlocks,
-    polishedTextMaxWidth,
-    polishedFontSize,
-    sansFont,
-    monoFont
-  );
-
-  // Reserve room for optional title on page 1
+  const isLongPolished = (post.polishedContent || '').length > 900;
+  const initialPolishedFontSize =
+    aspect === '1:1' ? (isLongPolished ? 22 : 24) : isLongPolished ? 25 : 28;
+  const polishedTextMaxWidth = slideW - 200;
   const polishedTitleHeight = polishedTitle ? 72 : 0;
-  const polishedBodyAreaHeight = 760 - polishedTitleHeight;
-  const polishedPages = paginateLines(polishedLines, polishedBodyAreaHeight);
+  const polishedBodyAreaHeight = Math.max(220, polishedCardH - 144 - polishedTitleHeight);
+
+  let polishedFontSize = initialPolishedFontSize;
+  let polishedPages: PositionedLine[][];
+  if (forceTwoSlides) {
+    const fitted = fitBlocksToSinglePage(
+      measureCtx,
+      polishedBlocks,
+      polishedTextMaxWidth,
+      polishedBodyAreaHeight,
+      initialPolishedFontSize,
+      15,
+      sansFont,
+      monoFont
+    );
+    polishedFontSize = fitted.fontSize;
+    polishedPages = [fitted.pageLines];
+  } else {
+    const polishedLines = layoutBlocks(
+      measureCtx,
+      polishedBlocks,
+      polishedTextMaxWidth,
+      polishedFontSize,
+      sansFont,
+      monoFont
+    );
+    polishedPages = paginateLines(polishedLines, polishedBodyAreaHeight);
+  }
 
   // Measure & paginate Raw Human Thinking content
   const rawBlocks = parseContentBlocks(post.rawContent || '(No raw thoughts captured yet)');
-  const rawFontSize = (post.rawContent || '').length > 950 ? 22 : 24;
-  const rawTextMaxWidth = SLIDE_W - 200;
-  const rawLines = layoutBlocks(
-    measureCtx,
-    rawBlocks,
-    rawTextMaxWidth,
-    rawFontSize,
-    monoFont,
-    monoFont
-  );
+  const isLongRaw = (post.rawContent || '').length > 950;
+  const initialRawFontSize = aspect === '1:1' ? (isLongRaw ? 20 : 22) : isLongRaw ? 22 : 24;
+  const rawTextMaxWidth = slideW - 200;
+  const rawBodyAreaHeight = Math.max(260, rawCardH - 238);
 
-  const rawBodyAreaHeight = 810;
-  const rawPages = paginateLines(rawLines, rawBodyAreaHeight);
+  let rawFontSize = initialRawFontSize;
+  let rawPages: PositionedLine[][];
+  if (forceTwoSlides) {
+    const fittedRaw = fitBlocksToSinglePage(
+      measureCtx,
+      rawBlocks,
+      rawTextMaxWidth,
+      rawBodyAreaHeight,
+      initialRawFontSize,
+      14,
+      monoFont,
+      monoFont
+    );
+    rawFontSize = fittedRaw.fontSize;
+    rawPages = [fittedRaw.pageLines];
+  } else {
+    const rawLines = layoutBlocks(
+      measureCtx,
+      rawBlocks,
+      rawTextMaxWidth,
+      rawFontSize,
+      monoFont,
+      monoFont
+    );
+    rawPages = paginateLines(rawLines, rawBodyAreaHeight);
+  }
 
   const totalSlides = polishedPages.length + rawPages.length;
   const slides: CarouselSlide[] = [];
@@ -631,30 +734,30 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
   // ----------------------------------------------------------------------
   polishedPages.forEach((pageLines, idx) => {
     const pageNum = idx + 1;
-    const { canvas, ctx } = createHiResCanvas();
+    const { canvas, ctx } = createHiResCanvas(slideW, slideH);
 
     // Warm editorial paper canvas
     ctx.fillStyle = '#FCFBF8';
-    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+    ctx.fillRect(0, 0, slideW, slideH);
 
     // Subtle dot grid texture
     ctx.fillStyle = 'rgba(120, 113, 108, 0.14)';
-    for (let gx = 28; gx < SLIDE_W; gx += 28) {
-      for (let gy = 28; gy < SLIDE_H; gy += 28) {
+    for (let gx = 28; gx < slideW; gx += 28) {
+      for (let gy = 28; gy < slideH; gy += 28) {
         ctx.fillRect(gx, gy, 1.5, 1.5);
       }
     }
 
     // Top gradient bar (Teal -> Amber)
-    const grad = ctx.createLinearGradient(0, 0, SLIDE_W, 0);
+    const grad = ctx.createLinearGradient(0, 0, slideW, 0);
     grad.addColorStop(0, '#0F766E');
     grad.addColorStop(1, '#D97706');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, SLIDE_W, 14);
+    ctx.fillRect(0, 0, slideW, 14);
 
     // Top Segmented Switch Bar
     ctx.fillStyle = '#F4F1EA';
-    drawRoundedRect(ctx, 60, 44, SLIDE_W - 120, 74, 18);
+    drawRoundedRect(ctx, 60, 44, slideW - 120, 74, 18);
     ctx.fill();
     ctx.strokeStyle = '#E7E2D8';
     ctx.lineWidth = 2;
@@ -689,7 +792,7 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
 
     // Author Header Card
     ctx.fillStyle = '#FFFFFF';
-    drawRoundedRect(ctx, 60, 142, SLIDE_W - 120, 120, 20);
+    drawRoundedRect(ctx, 60, 142, slideW - 120, 120, 20);
     ctx.fill();
     ctx.strokeStyle = '#E7E2D8';
     ctx.lineWidth = 2;
@@ -725,18 +828,18 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
     ctx.shadowBlur = 24;
     ctx.shadowOffsetY = 8;
     ctx.fillStyle = '#FFFFFF';
-    drawRoundedRect(ctx, 60, 286, SLIDE_W - 120, 904, 24);
+    drawRoundedRect(ctx, 60, 286, slideW - 120, polishedCardH, 24);
     ctx.fill();
     ctx.restore();
 
     ctx.strokeStyle = '#E7E2D8';
     ctx.lineWidth = 2;
-    drawRoundedRect(ctx, 60, 286, SLIDE_W - 120, 904, 24);
+    drawRoundedRect(ctx, 60, 286, slideW - 120, polishedCardH, 24);
     ctx.stroke();
 
     // Left accent stripe inside card
     ctx.fillStyle = '#0F766E';
-    drawRoundedRect(ctx, 60, 286, 10, 904, 4);
+    drawRoundedRect(ctx, 60, 286, 10, polishedCardH, 4);
     ctx.fill();
 
     let bodyStartY = 334;
@@ -757,7 +860,7 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(104, bodyStartY);
-      ctx.lineTo(SLIDE_W - 96, bodyStartY);
+      ctx.lineTo(slideW - 96, bodyStartY);
       ctx.stroke();
       bodyStartY += 24;
     }
@@ -788,12 +891,12 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
       ctx.fillStyle = '#0F766E';
       ctx.textBaseline = 'bottom';
       const tagsStr = post.tags.slice(0, 5).join('   ');
-      ctx.fillText(tagsStr, 104, 1158);
+      ctx.fillText(tagsStr, 104, tagsY);
     }
 
     // Bottom Call-to-Flip Footer
     ctx.fillStyle = '#0F766E';
-    drawRoundedRect(ctx, 60, 1220, SLIDE_W - 120, 76, 18);
+    drawRoundedRect(ctx, 60, footerY, slideW - 120, 76, 18);
     ctx.fill();
 
     ctx.fillStyle = '#FFFFFF';
@@ -803,8 +906,10 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
     const footerText =
       idx < polishedPages.length - 1
         ? 'Swipe to continue polished post  →'
+        : platform === 'x'
+        ? 'Swipe next image to read the unfiltered human draft  →'
         : 'Swipe to next slide to read the unfiltered human draft  →';
-    ctx.fillText(footerText, SLIDE_W / 2, 1258);
+    ctx.fillText(footerText, slideW / 2, footerCenterY);
     ctx.textAlign = 'left';
 
     slides.push({
@@ -812,6 +917,8 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
       label: polishedPages.length > 1 ? `AI Polished Post (${idx + 1}/${polishedPages.length})` : 'AI Polished Post',
       kind: 'polished',
       pageNumber: pageNum,
+      width: slideW,
+      height: slideH,
     });
   });
 
@@ -820,30 +927,30 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
   // ----------------------------------------------------------------------
   rawPages.forEach((pageLines, idx) => {
     const pageNum = polishedPages.length + idx + 1;
-    const { canvas, ctx } = createHiResCanvas();
+    const { canvas, ctx } = createHiResCanvas(slideW, slideH);
 
     // Warm editorial paper canvas (matching Polished slide & Studio wrapper)
     ctx.fillStyle = '#FCFBF8';
-    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+    ctx.fillRect(0, 0, slideW, slideH);
 
     // Subtle dot grid texture
     ctx.fillStyle = 'rgba(120, 113, 108, 0.14)';
-    for (let gx = 28; gx < SLIDE_W; gx += 28) {
-      for (let gy = 28; gy < SLIDE_H; gy += 28) {
+    for (let gx = 28; gx < slideW; gx += 28) {
+      for (let gy = 28; gy < slideH; gy += 28) {
         ctx.fillRect(gx, gy, 1.5, 1.5);
       }
     }
 
     // Top gradient bar (Amber -> Teal)
-    const grad = ctx.createLinearGradient(0, 0, SLIDE_W, 0);
+    const grad = ctx.createLinearGradient(0, 0, slideW, 0);
     grad.addColorStop(0, '#D97706');
     grad.addColorStop(1, '#0F766E');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, SLIDE_W, 14);
+    ctx.fillRect(0, 0, slideW, 14);
 
     // Top Segmented Switch Bar
     ctx.fillStyle = '#F4F1EA';
-    drawRoundedRect(ctx, 60, 44, SLIDE_W - 120, 74, 18);
+    drawRoundedRect(ctx, 60, 44, slideW - 120, 74, 18);
     ctx.fill();
     ctx.strokeStyle = '#E7E2D8';
     ctx.lineWidth = 2;
@@ -882,18 +989,18 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
     ctx.shadowBlur = 24;
     ctx.shadowOffsetY = 8;
     ctx.fillStyle = '#FBF7EC';
-    drawRoundedRect(ctx, 60, 142, SLIDE_W - 120, 1048, 24);
+    drawRoundedRect(ctx, 60, 142, slideW - 120, rawCardH, 24);
     ctx.fill();
     ctx.restore();
 
     ctx.strokeStyle = '#FDE68A';
     ctx.lineWidth = 2;
-    drawRoundedRect(ctx, 60, 142, SLIDE_W - 120, 1048, 24);
+    drawRoundedRect(ctx, 60, 142, slideW - 120, rawCardH, 24);
     ctx.stroke();
 
     // Left warm amber accent stripe inside card
     ctx.fillStyle = '#D97706';
-    drawRoundedRect(ctx, 60, 142, 10, 1048, 4);
+    drawRoundedRect(ctx, 60, 142, 10, rawCardH, 4);
     ctx.fill();
 
     // Studio Pane Card Header
@@ -921,7 +1028,7 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
 
     // Unedited draft pill on top right
     ctx.fillStyle = '#FEF3C7';
-    drawRoundedRect(ctx, SLIDE_W - 238, 176, 142, 34, 10);
+    drawRoundedRect(ctx, slideW - 238, 176, 142, 34, 10);
     ctx.fill();
     ctx.strokeStyle = '#FCD34D';
     ctx.lineWidth = 1.5;
@@ -930,7 +1037,7 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
     ctx.font = `600 15px ${sansFont}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Unedited draft', SLIDE_W - 167, 193);
+    ctx.fillText('Unedited draft', slideW - 167, 193);
     ctx.textAlign = 'left';
 
     // Header divider
@@ -938,12 +1045,12 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(100, 236);
-    ctx.lineTo(SLIDE_W - 96, 236);
+    ctx.lineTo(slideW - 96, 236);
     ctx.stroke();
 
     // Context Origin Inputs Strip (matching Studio Pane)
     ctx.fillStyle = 'rgba(254, 243, 199, 0.55)';
-    drawRoundedRect(ctx, 100, 254, SLIDE_W - 196, 54, 14);
+    drawRoundedRect(ctx, 100, 254, slideW - 196, 54, 14);
     ctx.fill();
     ctx.strokeStyle = 'rgba(253, 230, 138, 0.95)';
     ctx.lineWidth = 1.5;
@@ -973,7 +1080,7 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
     const rawContext = post.rawNoteContext?.trim();
     if (rawContext) {
       const contextStartX = 144 + dateWidth + 24;
-      const maxContextW = SLIDE_W - 116 - contextStartX;
+      const maxContextW = slideW - 116 - contextStartX;
       if (maxContextW > 120) {
         ctx.fillStyle = '#D97706';
         ctx.font = `600 17px ${sansFont}`;
@@ -1015,7 +1122,7 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
 
     // Bottom Editorial Footer
     ctx.fillStyle = '#F4F1EA';
-    drawRoundedRect(ctx, 60, 1220, SLIDE_W - 120, 76, 18);
+    drawRoundedRect(ctx, 60, footerY, slideW - 120, 76, 18);
     ctx.fill();
     ctx.strokeStyle = '#E7E2D8';
     ctx.lineWidth = 2;
@@ -1028,8 +1135,8 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
     const rawFooter =
       idx < rawPages.length - 1
         ? 'Swipe to continue raw notes  →'
-        : `Original Thinking  •  ${post.authorName || 'Author'}  (${post.authorHandle || ''})`;
-    ctx.fillText(rawFooter, SLIDE_W / 2, 1258);
+        : `Original Thinking  •  ${post.authorName || 'Author'}${post.authorHandle ? `  (${post.authorHandle})` : ''}`;
+    ctx.fillText(rawFooter, slideW / 2, footerCenterY);
     ctx.textAlign = 'left';
 
     slides.push({
@@ -1037,9 +1144,68 @@ export async function renderLinkedInCarouselSlides(post: PostData): Promise<Caro
       label: rawPages.length > 1 ? `Original Human Thinking (${idx + 1}/${rawPages.length})` : 'Original Human Thinking',
       kind: 'raw',
       pageNumber: pageNum,
+      width: slideW,
+      height: slideH,
     });
   });
 
+  return slides;
+}
+
+/**
+ * Renders 4:5 (1080x1350) carousel slides for LinkedIn PDF Document posts.
+ */
+export async function renderLinkedInCarouselSlides(post: PostData): Promise<CarouselSlide[]> {
+  return renderCarouselSlides(post, { platform: 'linkedin', aspect: '4:5' });
+}
+
+/**
+ * Renders 2 PNG image carousel slides optimized for X 2-image posts (4:5 or 1:1).
+ */
+export async function renderXCarouselSlides(
+  post: PostData,
+  aspect: CarouselAspect = '4:5'
+): Promise<CarouselSlide[]> {
+  return renderCarouselSlides(post, { platform: 'x', aspect });
+}
+
+/**
+ * Downloads a single carousel slide as a high-resolution PNG file.
+ */
+export function downloadSingleCarouselSlide(slide: CarouselSlide, postId: string): void {
+  const safeId = (postId || 'original-thinking').replace(/[^a-zA-Z0-9_-]/g, '-');
+  const padded = String(slide.pageNumber).padStart(2, '0');
+  const kindSlug = slide.kind === 'polished' ? 'polished' : 'raw';
+  triggerDownload(slide.dataUrl, `${safeId}-x-slide-${padded}-${kindSlug}.png`);
+}
+
+/**
+ * Bundles the 2 X image carousel slides into a ZIP archive of numbered PNGs and downloads it.
+ */
+export async function downloadXCarouselZip(
+  post: PostData,
+  preRenderedSlides?: CarouselSlide[],
+  aspect: CarouselAspect = '4:5'
+): Promise<CarouselSlide[]> {
+  const slides =
+    preRenderedSlides && preRenderedSlides.length > 0
+      ? preRenderedSlides
+      : await renderXCarouselSlides(post, aspect);
+
+  const safeId = (post.id || 'original-thinking').replace(/[^a-zA-Z0-9_-]/g, '-');
+  const entries = slides.map((slide) => {
+    const padded = String(slide.pageNumber).padStart(2, '0');
+    const kindSlug = slide.kind === 'polished' ? 'polished' : 'raw';
+    return {
+      name: `${safeId}-x-carousel/${padded}-${kindSlug}.png`,
+      data: dataUrlToUint8Array(slide.dataUrl),
+    };
+  });
+
+  const zipBlob = createZipBlob(entries);
+  const blobUrl = URL.createObjectURL(zipBlob);
+  triggerDownload(blobUrl, `${safeId}-x-image-carousel.zip`);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
   return slides;
 }
 

@@ -619,13 +619,13 @@ export const App: React.FC = () => {
                 type="button"
                 onClick={() => setIsExportOpen(true)}
                 aria-label="Copy and Export post"
-                title="Copy & Export: Copy formatted LinkedIn/X text, download PDF carousel, or copy embed code"
+                title="Copy & Export: Copy formatted LinkedIn/X text, download PDF or X image carousel, or copy embed code"
                 className="min-h-[38px] min-w-[38px] px-2.5 rounded-xl bg-white border border-stone-200 text-teal-700 hover:bg-[#F4F1EA] hover:border-stone-300 inline-flex items-center justify-center transition shadow-sm"
               >
                 <Share className="w-4 h-4" aria-hidden="true" />
               </button>
               <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
-                Copy &amp; Export: Copy text, download PDF carousel, or get embed link
+                Copy &amp; Export: Copy text, download PDF / X image carousel, or get embed link
               </div>
             </div>
 

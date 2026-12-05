@@ -1,5 +1,5 @@
 export interface ArtifactRecord {
-  type: 'linkedin-text' | 'linkedin-pdf' | 'x-thread' | 'embed-html';
+  type: 'linkedin-text' | 'linkedin-pdf' | 'x-thread' | 'x-image-carousel' | 'embed-html';
   label: string;
   generatedAt: string;
 }

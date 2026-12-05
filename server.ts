@@ -210,6 +210,9 @@ const server = Bun.serve({
           tweet1: string;
           reply?: string;
           isThread?: boolean;
+          hasImageCarousel?: boolean;
+          slideCount?: number;
+          aspect?: string;
         };
 
         await new Promise((resolve) => setTimeout(resolve, 800));
@@ -217,6 +220,13 @@ const server = Bun.serve({
         const tweetId = `1854${Math.floor(Math.random() * 899999999 + 100000000)}`;
         const replyId = body.reply ? `1854${Math.floor(Math.random() * 899999999 + 100000000)}` : undefined;
         const postUrl = `https://x.com/arivera_builds/status/${tweetId}`;
+        const slideCount = body.slideCount || 2;
+
+        const message = body.hasImageCarousel
+          ? `Successfully published ${slideCount}-image carousel (Polished + Raw) to X!`
+          : body.reply
+          ? 'Successfully published 2-tweet thread (Polished + Raw Brainstorm) to X!'
+          : 'Successfully published tweet to X!';
 
         return jsonResponse({
           success: true,
@@ -225,10 +235,9 @@ const server = Bun.serve({
           replyId,
           postUrl,
           isThread: Boolean(body.reply),
+          type: body.hasImageCarousel ? 'image_carousel' : body.reply ? 'thread' : 'single_tweet',
           publishedAt: new Date().toISOString(),
-          message: body.reply
-            ? 'Successfully published 2-tweet thread (Polished + Raw Brainstorm) to X!'
-            : 'Successfully published tweet to X!',
+          message,
         });
       } catch (err) {
         return jsonResponse({ error: 'Publish failed' }, 500);

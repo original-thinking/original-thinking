@@ -827,7 +827,7 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                     </div>
                   ) : (
                     <div className="p-3 rounded-lg bg-[#FCFBF8] border border-stone-200 text-xs text-stone-500">
-                      No exported artifacts recorded yet (LinkedIn Text, PDF Carousel, X Thread, or Embed).
+                      No exported artifacts recorded yet (LinkedIn Text, PDF Carousel, X Thread, X Image Carousel, or Embed).
                     </div>
                   )}
                 </div>
