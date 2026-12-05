@@ -6,6 +6,7 @@ import { DiffInspector } from './components/DiffInspector';
 import { ExportModal } from './components/ExportModal';
 import { PublishModal } from './components/PublishModal';
 import { GitHubSyncModal } from './components/GitHubSyncModal';
+import { SavePostModal } from './components/SavePostModal';
 import { SavedPostsView } from './components/SavedPostsView';
 import { samplePresets } from './data/samplePresets';
 import {
@@ -42,6 +43,7 @@ export const App: React.FC = () => {
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isPublishOpen, setIsPublishOpen] = useState(false);
   const [isGitHubSyncOpen, setIsGitHubSyncOpen] = useState(false);
+  const [isSaveOpen, setIsSaveOpen] = useState(false);
   const [isSavedPostsOpen, setIsSavedPostsOpen] = useState(false);
 
   const [githubUser, setGithubUser] = useState<GitHubUser | null>(null);
@@ -264,6 +266,7 @@ export const App: React.FC = () => {
       <Navbar
         currentPost={currentPost}
         onSelectPreset={handleSelectPreset}
+        onOpenSave={() => setIsSaveOpen(true)}
         onOpenExport={() => setIsExportOpen(true)}
         onOpenPublish={() => setIsPublishOpen(true)}
         onOpenGitHubSync={() => setIsGitHubSyncOpen(true)}
@@ -380,15 +383,23 @@ export const App: React.FC = () => {
         onRecordArtifact={handleRecordArtifact}
       />
 
-      {/* GitHub Account & Commit Modal */}
+      {/* GitHub Account & Target Repo Modal */}
       <GitHubSyncModal
         isOpen={isGitHubSyncOpen}
         onClose={() => setIsGitHubSyncOpen(false)}
-        currentPost={currentPost}
-        onUpdatePost={handlePostChange}
         githubUser={githubUser}
         onUserConnected={handleGitHubConnected}
         onUserDisconnected={handleGitHubDisconnected}
+      />
+
+      {/* Save Post Modal (Create New or Update Existing) */}
+      <SavePostModal
+        isOpen={isSaveOpen}
+        onClose={() => setIsSaveOpen(false)}
+        currentPost={currentPost}
+        onUpdatePost={handlePostChange}
+        githubUser={githubUser}
+        onOpenAccountModal={() => setIsGitHubSyncOpen(true)}
       />
 
       {/* Dedicated Full-Screen Saved Posts View */}

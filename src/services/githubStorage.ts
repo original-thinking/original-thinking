@@ -386,7 +386,8 @@ export async function savePostToGitHubRepo(
   repo: string,
   post: PostData,
   preferredBranch?: string,
-  customSlug?: string
+  customSlug?: string,
+  options?: { commitMessage?: string; mode?: 'create' | 'update' }
 ): Promise<{ sha: string; html_url: string; path: string; slug: string }> {
   const slug = slugifyTitle(customSlug || '') || getDefaultPostSlug(post);
   const filePath = `posts/${slug}.md`;
@@ -421,11 +422,19 @@ export async function savePostToGitHubRepo(
     }
   }
 
+  if (options?.mode === 'create' && existingSha) {
+    throw new Error(
+      `A post already exists at "${filePath}". Please choose a different filename or switch to "Update Existing Post".`
+    );
+  }
+
   // 2. Build commit payload (omit `branch` if repo is empty so GitHub initializes default branch)
+  const defaultMsg = existingSha
+    ? `Update post: ${postToSave.title} (Dual-Layer)`
+    : `Create post: ${postToSave.title} (Dual-Layer)`;
+
   const commitPayload: Record<string, string> = {
-    message: existingSha
-      ? `Update post: ${postToSave.title} (Dual-Layer)`
-      : `Create post: ${postToSave.title} (Dual-Layer)`,
+    message: options?.commitMessage?.trim() || defaultMsg,
     content: encodedContent,
   };
 

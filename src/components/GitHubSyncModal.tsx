@@ -1,22 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import {
-  X, FolderGit2, Save, RefreshCw, CheckCircle2,
-  AlertCircle, Plus, ArrowUpRight, ShieldCheck, Lock, ExternalLink
+  X, FolderGit2, RefreshCw, CheckCircle2,
+  AlertCircle, Plus, ArrowUpRight, ShieldCheck, Lock
 } from 'lucide-react';
 import { GithubIcon } from './icons/GithubIcon';
 import confetti from 'canvas-confetti';
-import { PostData } from '../types';
 import {
   GitHubUser, GitHubRepo,
-  validateGitHubToken, listUserRepos, getRepoInfo, createPostsRepository,
-  savePostToGitHubRepo, getDefaultPostSlug, slugifyTitle
+  validateGitHubToken, listUserRepos, getRepoInfo, createPostsRepository
 } from '../services/githubStorage';
 
 interface GitHubSyncModalProps {
   isOpen: boolean;
   onClose: () => void;
-  currentPost: PostData;
-  onUpdatePost: (updated: Partial<PostData>) => void;
   githubUser: GitHubUser | null;
   onUserConnected: (user: GitHubUser) => void;
   onUserDisconnected: () => void;
@@ -25,8 +21,6 @@ interface GitHubSyncModalProps {
 export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
   isOpen,
   onClose,
-  currentPost,
-  onUpdatePost,
   githubUser,
   onUserConnected,
   onUserDisconnected,
@@ -40,38 +34,22 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
   const [showCustomRepoInput, setShowCustomRepoInput] = useState(false);
   const [createPrivateRepo, setCreatePrivateRepo] = useState(true);
 
-  const [fileSlug, setFileSlug] = useState<string>(() => getDefaultPostSlug(currentPost));
-  const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
-
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
-  const [committedUrl, setCommittedUrl] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setErrorMessage('');
       setSuccessMessage('');
-      setCommittedUrl('');
-      setIsSlugManuallyEdited(false);
-      setFileSlug(getDefaultPostSlug(currentPost));
     }
-  }, [isOpen, currentPost.id]);
-
-  useEffect(() => {
-    if (!isSlugManuallyEdited) {
-      setFileSlug(getDefaultPostSlug(currentPost));
-    }
-  }, [currentPost.title, isSlugManuallyEdited]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen && token && (!githubUser || repos.length === 0)) {
       handleValidate(token);
     }
   }, [isOpen]);
-
-  const selectedRepoObj = repos.find((r) => r.full_name === selectedRepoFullName);
 
   const parseOwnerAndRepo = (fullName: string): { owner: string; repo: string } | null => {
     if (!fullName) return null;
@@ -143,6 +121,8 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
     setRepos([]);
     setSelectedRepoFullName('');
     setToken('');
+    setSuccessMessage('');
+    setErrorMessage('');
     localStorage.removeItem('ot_gh_token');
     localStorage.removeItem('ot_gh_repo');
     onUserDisconnected();
@@ -152,6 +132,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
     setSelectedRepoFullName(fullName);
     localStorage.setItem('ot_gh_repo', fullName);
     setErrorMessage('');
+    setSuccessMessage(`Active repository set to ${fullName}`);
   };
 
   const handleAddCustomRepo = async () => {
@@ -170,7 +151,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
       localStorage.setItem('ot_gh_repo', repoInfo.full_name);
       setShowCustomRepoInput(false);
       setCustomRepoInput('');
-      setSuccessMessage(`Connected repository: ${repoInfo.full_name}`);
+      setSuccessMessage(`Selected repository: ${repoInfo.full_name}`);
     } catch (err: any) {
       setErrorMessage(err.message || 'Could not find that repository');
     } finally {
@@ -196,47 +177,11 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
     }
   };
 
-  const handleSaveCurrentPost = async () => {
-    const target = parseOwnerAndRepo(selectedRepoFullName);
-    if (!token || !target) return;
-
-    const cleanSlug = slugifyTitle(fileSlug) || getDefaultPostSlug(currentPost);
-    setIsSaving(true);
-    setErrorMessage('');
-    setSuccessMessage('');
-    setCommittedUrl('');
-
-    try {
-      const result = await savePostToGitHubRepo(
-        token,
-        target.owner,
-        target.repo,
-        currentPost,
-        selectedRepoObj?.default_branch,
-        cleanSlug
-      );
-
-      onUpdatePost({
-        id: result.slug,
-        savedAt: new Date().toISOString(),
-        createdAt: currentPost.createdAt || new Date().toISOString(),
-      });
-
-      setCommittedUrl(result.html_url);
-      setSuccessMessage(`Post committed to ${target.owner}/${target.repo}/${result.path}!`);
-      triggerConfetti();
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to save post to GitHub');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div className="w-full max-w-xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Header */}
         <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60">
@@ -245,9 +190,9 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
               <GithubIcon className="w-5 h-5 text-amber-400" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-bold text-sm sm:text-base text-white truncate">GitHub Account & Commit</h3>
+              <h3 className="font-bold text-sm sm:text-base text-white truncate">GitHub Account &amp; Repository</h3>
               <p className="text-[11px] sm:text-xs text-slate-400 truncate">
-                Connect your GitHub repository and commit your current post
+                Connect your GitHub account and choose a storage repository
               </p>
             </div>
           </div>
@@ -269,22 +214,9 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
           )}
 
           {successMessage && (
-            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span className="truncate">{successMessage}</span>
-              </div>
-              {committedUrl && (
-                <a
-                  href={committedUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-emerald-200 hover:underline flex items-center gap-1 shrink-0 font-semibold"
-                >
-                  <span>View</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{successMessage}</span>
             </div>
           )}
 
@@ -293,10 +225,10 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
               <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-2">
                 <p className="font-semibold text-white flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  100% Client-Side & Zero-Server Hosting
+                  100% Client-Side &amp; Zero-Server Hosting
                 </p>
                 <p className="text-slate-400 leading-relaxed">
-                  Your posts are committed directly to any public or private Git repository under your GitHub account. Connecting also syncs your GitHub avatar into the Author Bio. Your token stays only in your browser&apos;s <code className="text-amber-300">localStorage</code>.
+                  Connect your GitHub account to save posts directly to any public or private repository and sync your profile avatar into Author Bio. Your token stays only in your browser&apos;s <code className="text-amber-300">localStorage</code>.
                 </p>
               </div>
 
@@ -349,7 +281,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                   <img
                     src={githubUser.avatar_url}
                     alt={githubUser.name}
-                    className="w-10 h-10 rounded-full object-cover ring-2 ring-amber-500/40 shrink-0"
+                    className="w-10 h-10 rounded-full object-cover ring-2 ring-emerald-500/40 shrink-0"
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -357,7 +289,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                       <span className="text-xs text-slate-500">(@{githubUser.login})</span>
                     </div>
                     <p className="text-xs text-slate-400 truncate">
-                      Repo: <strong className="text-amber-400">{selectedRepoFullName || 'None selected'}</strong>
+                      Target Repo: <strong className="text-amber-400">{selectedRepoFullName || 'None selected'}</strong>
                     </p>
                   </div>
                 </div>
@@ -370,8 +302,8 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                 </button>
               </div>
 
-              {/* Repo Selector */}
-              <div className="space-y-2">
+              {/* Repo Selector & Creation */}
+              <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
                     <FolderGit2 className="w-3.5 h-3.5 text-indigo-400" />
@@ -442,63 +374,18 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
                   </div>
                 )}
               </div>
-
-              {/* Post Title & Filename */}
-              <div className="p-3.5 sm:p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-3">
-                <div>
-                  <label className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1">
-                    Post Title (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={currentPost.title}
-                    onChange={(e) => onUpdatePost({ title: e.target.value })}
-                    placeholder="Enter a title for this post (e.g. Lessons from Scaling AI)..."
-                    className="w-full text-xs bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block mb-1">
-                    GitHub Commit Filename
-                  </label>
-                  <div className="flex items-center bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono">
-                    <span className="text-slate-500">posts/</span>
-                    <input
-                      type="text"
-                      value={fileSlug}
-                      onChange={(e) => {
-                        setIsSlugManuallyEdited(true);
-                        setFileSlug(e.target.value);
-                      }}
-                      className="flex-1 bg-transparent text-amber-400 focus:outline-none min-w-0"
-                    />
-                    <span className="text-slate-500">.md</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Commit Button */}
-              <button
-                onClick={handleSaveCurrentPost}
-                disabled={isSaving || !selectedRepoFullName}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 via-amber-600 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2 disabled:opacity-50"
-              >
-                {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                <span>{isSaving ? 'Committing to GitHub...' : 'Commit Post to GitHub Repo'}</span>
-              </button>
             </div>
           )}
         </div>
 
         {/* Footer */}
         <div className="px-4 sm:px-6 py-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between text-xs text-slate-400">
-          <span>Use &ldquo;Saved Posts&rdquo; in top menu to browse committed posts</span>
+          <span>Use the &ldquo;Save&rdquo; button in the menu bar to commit posts</span>
           <button
             onClick={onClose}
             className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition"
           >
-            Close
+            Done
           </button>
         </div>
       </div>

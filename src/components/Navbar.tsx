@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Brain, Share2, BookOpen, Send, ChevronDown, Plus,
-  FolderGit2, Menu, X, Check, Sparkles
+  FolderGit2, Menu, X, Check, Sparkles, Save
 } from 'lucide-react';
 import { GithubIcon } from './icons/GithubIcon';
 import { samplePresets } from '../data/samplePresets';
@@ -11,6 +11,7 @@ import { GitHubUser } from '../services/githubStorage';
 interface NavbarProps {
   currentPost: PostData;
   onSelectPreset: (post: PostData) => void;
+  onOpenSave: () => void;
   onOpenExport: () => void;
   onOpenPublish: () => void;
   onOpenGitHubSync: () => void;
@@ -22,6 +23,7 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   currentPost,
   onSelectPreset,
+  onOpenSave,
   onOpenExport,
   onOpenPublish,
   onOpenGitHubSync,
@@ -153,6 +155,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span>New Blank</span>
           </button>
 
+          {/* Save Post (Create New or Update Existing) */}
+          <button
+            type="button"
+            onClick={onOpenSave}
+            className={`${menuButtonClass} bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-slate-800 hover:text-white`}
+            title="Save post to GitHub as new or update existing"
+          >
+            <Save className="w-3.5 h-3.5 text-amber-400" />
+            <span>Save</span>
+          </button>
+
           {/* Saved Posts from Connected GitHub Account */}
           {githubUser && (
             <button
@@ -195,8 +208,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
             title={
               githubUser
-                ? `Connected to GitHub as @${githubUser.login} — click to commit or manage repo`
-                : 'Connect GitHub account to save & sync posts'
+                ? `Connected to GitHub as @${githubUser.login} — click to manage account & target repo`
+                : 'Connect GitHub account and choose target repo'
             }
           >
             {githubUser ? (
@@ -282,7 +295,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => {
@@ -293,6 +306,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Plus className="w-4 h-4 text-emerald-400" />
               <span>New Blank</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onOpenSave();
+                setMobileMenuOpen(false);
+              }}
+              className="h-10 px-3.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-medium text-slate-200 hover:bg-slate-800 flex items-center gap-2 transition"
+            >
+              <Save className="w-4 h-4 text-amber-400" />
+              <span>Save Post</span>
             </button>
 
             {githubUser && (
