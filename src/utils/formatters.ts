@@ -1,4 +1,4 @@
-import { PostData, DiffMetric } from '../types';
+import { PostData } from '../types';
 
 export function generateLinkedInText(post: PostData, includeRawInFold: boolean = true): string {
   if (!includeRawInFold) {
@@ -57,11 +57,7 @@ export function generateEmbedHtml(post: PostData, originUrl: string = 'https://o
 </div>`;
 }
 
-export function calculateDiffMetrics(raw: string, polished: string): DiffMetric {
-  const rawWords = raw.trim().split(/\s+/).filter(Boolean);
-  const polishedWords = polished.trim().split(/\s+/).filter(Boolean);
-
-  // Common AI tropes/clichés to detect
+export function detectAiTropes(polished: string): string[] {
   const aiTropeList = [
     'delve', 'testament', 'revolutionize', 'in today\'s fast-paced world',
     'game-changer', 'harness', 'tapestry', 'synergy', 'pivotal',
@@ -69,28 +65,5 @@ export function calculateDiffMetrics(raw: string, polished: string): DiffMetric 
   ];
 
   const lowerPolished = polished.toLowerCase();
-  const detectedTropes = aiTropeList.filter(trope => lowerPolished.includes(trope));
-
-  // Human raw signals: personal pronouns, raw emotions, specific numbers, time mentions
-  const humanKeywords = [
-    'i ', 'me', 'my', 'cried', 'yelling', 'humiliating', 'fraud', 'screaming',
-    'hours', 'am', 'pm', 'terrible', 'failed', 'mess', 'snake oil', 'stupid'
-  ];
-  const lowerRaw = raw.toLowerCase();
-  const rawSignalCount = humanKeywords.filter(kw => lowerRaw.includes(kw)).length;
-
-  // Calculate score (0 to 100)
-  const baseScore = Math.min(98, Math.max(45, 60 + (rawSignalCount * 6) - (detectedTropes.length * 5)));
-
-  return {
-    humanWordCount: rawWords.length,
-    polishedWordCount: polishedWords.length,
-    authenticityScore: baseScore,
-    aiFluffFiltered: detectedTropes.length > 0 ? detectedTropes : ['None detected (Clean rewrite)'],
-    preservedCoreTruths: [
-      'Core insight preserved in final takeaway',
-      'Realistic emotional stakes conveyed',
-      'Actionable lessons distilled from raw failure'
-    ]
-  };
+  return aiTropeList.filter((trope) => lowerPolished.includes(trope));
 }

@@ -1,5 +1,4 @@
 import { PostData, ArtifactRecord, SocialPublishRecord, GitCommitRecord } from '../types';
-import { calculateDiffMetrics } from '../utils/formatters';
 
 export interface GitHubUser {
   login: string;
@@ -223,8 +222,6 @@ export function serializePostToMarkdown(post: PostData): string {
   const displayTitle = post.title?.trim() || post.id;
   const now = new Date().toISOString();
   const createdAt = post.createdAt || now;
-  const authenticityScore =
-    post.authenticityScore ?? calculateDiffMetrics(post.rawContent, post.polishedContent).authenticityScore;
   const artifactsJson = JSON.stringify(post.artifactsGenerated || []);
   const socialPostsJson = JSON.stringify(post.socialPosts || []);
 
@@ -239,7 +236,6 @@ rawNoteDate: "${post.rawNoteDate.replace(/"/g, '\\"')}"
 rawNoteContext: "${post.rawNoteContext.replace(/"/g, '\\"')}"
 createdAt: "${createdAt}"
 savedAt: "${now}"
-authenticityScore: ${authenticityScore}
 artifactsGenerated: ${artifactsJson}
 socialPosts: ${socialPostsJson}
 tags:
@@ -297,9 +293,6 @@ export function parseMarkdownToPost(markdown: string, fallbackId = 'loaded-post'
     const createdAt = getValue('createdAt') || getValue('savedAt') || undefined;
     const savedAt = getValue('savedAt') || undefined;
 
-    const scoreMatch = frontmatter.match(/^authenticityScore:\s*(\d+)/m);
-    const authenticityScore = scoreMatch ? Number(scoreMatch[1]) : undefined;
-
     const artifactsGenerated = getJsonArray<ArtifactRecord>('artifactsGenerated');
     const socialPosts = getJsonArray<SocialPublishRecord>('socialPosts');
 
@@ -351,7 +344,6 @@ export function parseMarkdownToPost(markdown: string, fallbackId = 'loaded-post'
       rawNoteContext,
       createdAt,
       savedAt,
-      authenticityScore,
       artifactsGenerated,
       socialPosts,
       tags: tags.length ? tags : ['#OriginalThinking'],

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   ArrowLeft, FolderGit2, RefreshCw, Search, Calendar, Clock,
   Sparkles, Brain, FileText, Share2, Send, GitCommit, ExternalLink,
-  Trash2, Edit3, CheckCircle2, AlertCircle, Loader2, ShieldCheck, Layers
+  Trash2, Edit3, CheckCircle2, AlertCircle, Loader2, Layers
 } from 'lucide-react';
 import { PostData, GitCommitRecord } from '../types';
 import {
@@ -613,7 +613,7 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
               {/* METADATA SUMMARY GRID */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 
-                {/* Card 1: Timestamps & Authenticity */}
+                {/* Card 1: Post Metadata */}
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-indigo-400" />
@@ -636,15 +636,6 @@ export const SavedPostsView: React.FC<SavedPostsViewProps> = ({
                       <span className="text-slate-400">Origin Note:</span>
                       <span className="text-amber-300 font-medium text-right truncate max-w-[160px]" title={selectedEntry.post.rawNoteDate}>
                         {selectedEntry.post.rawNoteDate || 'N/A'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-2 pt-1 border-t border-slate-800">
-                      <span className="text-slate-400 flex items-center gap-1">
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                        Authenticity:
-                      </span>
-                      <span className="text-emerald-400 font-bold">
-                        {selectedEntry.post.authenticityScore ?? '—'}%
                       </span>
                     </div>
                   </div>

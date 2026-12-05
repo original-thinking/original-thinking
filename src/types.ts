@@ -34,7 +34,6 @@ export interface PostData {
   tags: string[];
   createdAt?: string;
   savedAt?: string;
-  authenticityScore?: number;
   artifactsGenerated?: ArtifactRecord[];
   socialPosts?: SocialPublishRecord[];
 }
@@ -43,17 +42,9 @@ export type Platform = 'linkedin' | 'x' | 'embed';
 
 export type ToggleState = 'polished' | 'raw';
 
-export type ViewMode = 'simulator' | 'split' | 'diff' | 'export';
+export type ViewMode = 'simulator' | 'split' | 'export';
 
 export type DeviceMode = 'desktop' | 'mobile';
-
-export interface DiffMetric {
-  humanWordCount: number;
-  polishedWordCount: number;
-  authenticityScore: number; // 0 - 100
-  aiFluffFiltered: string[];
-  preservedCoreTruths: string[];
-}
 
 export interface ConnectedAccount {
   connected: boolean;

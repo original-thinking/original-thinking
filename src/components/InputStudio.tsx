@@ -3,13 +3,13 @@ import {
   Sparkles, Brain, AlertCircle, CheckCircle2, Clock, MapPin,
   ChevronDown, ChevronUp, FileText, HardDrive
 } from 'lucide-react';
-import { PostData, DiffMetric } from '../types';
+import { PostData } from '../types';
 import { getDefaultPostSlug } from '../services/githubStorage';
+import { detectAiTropes } from '../utils/formatters';
 
 interface InputStudioProps {
   post: PostData;
   onChange: (updated: Partial<PostData>) => void;
-  metrics: DiffMetric;
   isGitHubConnected?: boolean;
   isProfileSaved?: boolean;
 }
@@ -17,7 +17,6 @@ interface InputStudioProps {
 export const InputStudio: React.FC<InputStudioProps> = ({
   post,
   onChange,
-  metrics,
   isGitHubConnected = false,
   isProfileSaved = false,
 }) => {
@@ -26,6 +25,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({
   const polishedCharCount = post.polishedContent.length;
   const rawCharCount = post.rawContent.length;
   const targetSlug = getDefaultPostSlug(post);
+  const detectedTropes = detectAiTropes(post.polishedContent);
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 sm:p-5 shadow-xl flex flex-col gap-4 sm:gap-5">
@@ -180,13 +180,13 @@ export const InputStudio: React.FC<InputStudioProps> = ({
           {/* Polishing Guardrail Footer */}
           <div className="mt-3 pt-3 border-t border-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 text-slate-400">
-              {metrics.aiFluffFiltered[0] === 'None detected (Clean rewrite)' ? (
+              {detectedTropes.length === 0 ? (
                 <span className="flex items-center gap-1 text-emerald-400 text-[11px]">
                   <CheckCircle2 className="w-3.5 h-3.5" /> No generic AI clichés
                 </span>
               ) : (
                 <span className="flex items-center gap-1 text-amber-400 text-[11px]">
-                  <AlertCircle className="w-3.5 h-3.5" /> Found: {metrics.aiFluffFiltered.join(', ')}
+                  <AlertCircle className="w-3.5 h-3.5" /> Found: {detectedTropes.join(', ')}
                 </span>
               )}
             </div>
@@ -226,8 +226,8 @@ export const InputStudio: React.FC<InputStudioProps> = ({
               <span className="text-[11px] font-mono text-amber-400">
                 {rawCharCount} chars
               </span>
-              <p className="text-[10px] text-amber-500/80">
-                Authenticity: {metrics.authenticityScore}%
+              <p className="text-[10px] text-slate-500">
+                Unedited draft
               </p>
             </div>
           </div>
