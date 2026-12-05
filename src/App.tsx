@@ -6,6 +6,7 @@ import { ExportModal } from './components/ExportModal';
 import { PublishModal } from './components/PublishModal';
 import { GitHubSyncModal } from './components/GitHubSyncModal';
 import { SavePostModal } from './components/SavePostModal';
+import { PublishPublicModal } from './components/PublishPublicModal';
 import { SavedPostsView } from './components/SavedPostsView';
 import { PublicPostReader } from './components/PublicPostReader';
 import { samplePresets } from './data/samplePresets';
@@ -14,7 +15,7 @@ import {
 } from './types';
 import { loadAuthorProfile, saveAuthorProfile } from './utils/profileStorage';
 import { GitHubUser, validateGitHubToken } from './services/githubStorage';
-import { Eye, Edit3, Plus, Save } from 'lucide-react';
+import { Eye, Edit3, Plus, Save, Globe } from 'lucide-react';
 
 function applySavedProfileToPost(post: PostData): PostData {
   const saved = loadAuthorProfile();
@@ -69,7 +70,7 @@ export const App: React.FC = () => {
   const [isPublishOpen, setIsPublishOpen] = useState(false);
   const [isGitHubSyncOpen, setIsGitHubSyncOpen] = useState(false);
   const [isSaveOpen, setIsSaveOpen] = useState(false);
-  const [saveDestination, setSaveDestination] = useState<'drafts' | 'public'>('drafts');
+  const [isPublicPublishOpen, setIsPublicPublishOpen] = useState(false);
   const [isSavedPostsOpen, setIsSavedPostsOpen] = useState(false);
 
   const [githubUser, setGithubUser] = useState<GitHubUser | null>(null);
@@ -349,8 +350,8 @@ export const App: React.FC = () => {
             </button>
           </div>
 
-          {/* New & Save Actions */}
-          <div className="flex items-center justify-end gap-2 text-xs">
+          {/* New, Save (Private Draft) & Make Public Actions */}
+          <div className="flex items-center justify-end gap-2 text-xs flex-wrap">
             <button
               type="button"
               onClick={handleNewDraft}
@@ -363,15 +364,22 @@ export const App: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => {
-                setSaveDestination('drafts');
-                setIsSaveOpen(true);
-              }}
+              onClick={() => setIsSaveOpen(true)}
               className="h-9 px-3.5 rounded-lg bg-slate-900 border border-amber-500/40 text-xs font-semibold text-amber-300 hover:bg-amber-500/15 hover:text-amber-200 inline-flex items-center gap-1.5 transition whitespace-nowrap"
-              title="Save draft to Private Repo or publish public link"
+              title="Save or update draft in your Private GitHub Repo"
             >
               <Save className="w-3.5 h-3.5 text-amber-400" />
               <span>Save</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsPublicPublishOpen(true)}
+              className="h-9 px-3.5 rounded-lg bg-slate-900 border border-emerald-500/40 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/15 hover:text-emerald-200 inline-flex items-center gap-1.5 transition whitespace-nowrap"
+              title="Save or update directly to your Public GitHub Repo & create shareable link"
+            >
+              <Globe className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Make Public</span>
             </button>
           </div>
 
@@ -408,10 +416,7 @@ export const App: React.FC = () => {
         isOpen={isExportOpen}
         onClose={() => setIsExportOpen(false)}
         onRecordArtifact={handleRecordArtifact}
-        onOpenPublishLink={() => {
-          setSaveDestination('public');
-          setIsSaveOpen(true);
-        }}
+        onOpenPublishLink={() => setIsPublicPublishOpen(true)}
       />
 
       {/* 1-Click Direct Social Publish Modal */}
@@ -437,7 +442,7 @@ export const App: React.FC = () => {
         onUserDisconnected={handleGitHubDisconnected}
       />
 
-      {/* Save Post Modal (Private Drafts or Public Share Link) */}
+      {/* Save Private Draft Modal */}
       <SavePostModal
         isOpen={isSaveOpen}
         onClose={() => setIsSaveOpen(false)}
@@ -445,7 +450,16 @@ export const App: React.FC = () => {
         onUpdatePost={handlePostChange}
         githubUser={githubUser}
         onOpenAccountModal={() => setIsGitHubSyncOpen(true)}
-        initialDestination={saveDestination}
+      />
+
+      {/* Make Public & Create Share Link Modal */}
+      <PublishPublicModal
+        isOpen={isPublicPublishOpen}
+        onClose={() => setIsPublicPublishOpen(false)}
+        currentPost={currentPost}
+        onUpdatePost={handlePostChange}
+        githubUser={githubUser}
+        onOpenAccountModal={() => setIsGitHubSyncOpen(true)}
       />
 
       {/* Dedicated Full-Screen Saved Posts View */}
