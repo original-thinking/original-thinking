@@ -1,182 +1,996 @@
 import jsPDF from 'jspdf';
 import { PostData } from '../types';
 
+export interface CarouselSlide {
+  dataUrl: string;
+  label: string;
+  kind: 'polished' | 'raw';
+  pageNumber: number;
+}
+
+const SLIDE_W = 1080;
+const SLIDE_H = 1350;
+// Render at 1.5x for crisp retina previews & PDF output while keeping file size lean
+const SCALE = 1.5;
+
+interface TextSpan {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  code?: boolean;
+  strike?: boolean;
+}
+
+interface ParsedBlock {
+  type: 'heading' | 'paragraph' | 'bullet' | 'numbered' | 'quote' | 'divider' | 'spacer';
+  level?: number;
+  prefix?: string;
+  spans: TextSpan[];
+}
+
 /**
- * Generates an in-feed PDF Carousel for LinkedIn.
- * When uploaded as a LinkedIn Document, users can click/swipe between
- * Slide 1 (AI Polished Post) and Slide 2 (Original Human Thinking).
+ * Parses inline Markdown spans (**bold**, *italic*, `code`, ~~strike~~, [label](url))
  */
-export async function generateLinkedInCarouselPdf(post: PostData): Promise<void> {
-  // 1080x1350 is the optimal 4:5 portrait ratio for mobile/desktop LinkedIn carousels
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'px',
-    format: [1080, 1350]
+function parseInlineSpans(input: string): TextSpan[] {
+  const cleaned = input.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, '$1');
+  const spans: TextSpan[] = [];
+  const tokenRegex = /(\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|~~[^~\n]+~~|\*[^*\n]+\*|_[^_\n]+_)/g;
+
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = tokenRegex.exec(cleaned)) !== null) {
+    if (match.index > lastIndex) {
+      spans.push({ text: cleaned.slice(lastIndex, match.index) });
+    }
+    const token = match[0];
+    if (token.startsWith('**') || token.startsWith('__')) {
+      spans.push({ text: token.slice(2, -2), bold: true });
+    } else if (token.startsWith('`')) {
+      spans.push({ text: token.slice(1, -1), code: true });
+    } else if (token.startsWith('~~')) {
+      spans.push({ text: token.slice(2, -2), strike: true });
+    } else if (token.startsWith('*') || token.startsWith('_')) {
+      spans.push({ text: token.slice(1, -1), italic: true });
+    }
+    lastIndex = tokenRegex.lastIndex;
+  }
+
+  if (lastIndex < cleaned.length) {
+    spans.push({ text: cleaned.slice(lastIndex) });
+  }
+
+  return spans.length > 0 ? spans : [{ text: '' }];
+}
+
+/**
+ * Parses multi-line text / Markdown into structured layout blocks
+ */
+function parseContentBlocks(content: string): ParsedBlock[] {
+  const lines = (content || '').replace(/\r\n/g, '\n').split('\n');
+  const blocks: ParsedBlock[] = [];
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+
+    if (!trimmed) {
+      // Collapse consecutive spacers
+      if (blocks.length > 0 && blocks[blocks.length - 1].type !== 'spacer') {
+        blocks.push({ type: 'spacer', spans: [] });
+      }
+      continue;
+    }
+
+    if (/^(?:---|\*\*\*|___)$/.test(trimmed)) {
+      blocks.push({ type: 'divider', spans: [] });
+      continue;
+    }
+
+    const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
+    if (headingMatch) {
+      blocks.push({
+        type: 'heading',
+        level: headingMatch[1].length,
+        spans: parseInlineSpans(headingMatch[2]),
+      });
+      continue;
+    }
+
+    const quoteMatch = trimmed.match(/^>\s*(.+)$/);
+    if (quoteMatch) {
+      blocks.push({
+        type: 'quote',
+        spans: parseInlineSpans(quoteMatch[1]),
+      });
+      continue;
+    }
+
+    const checklistMatch = trimmed.match(/^[-*]\s+\[([ xX])\]\s+(.+)$/);
+    if (checklistMatch) {
+      const checked = checklistMatch[1].toLowerCase() === 'x';
+      blocks.push({
+        type: 'bullet',
+        prefix: checked ? '☑' : '☐',
+        spans: parseInlineSpans(checklistMatch[2]),
+      });
+      continue;
+    }
+
+    const bulletMatch = trimmed.match(/^(?:[-*•])\s+(.+)$/);
+    if (bulletMatch) {
+      blocks.push({
+        type: 'bullet',
+        prefix: '•',
+        spans: parseInlineSpans(bulletMatch[1]),
+      });
+      continue;
+    }
+
+    const numMatch = trimmed.match(/^(\d+[.)])\s+(.+)$/);
+    if (numMatch) {
+      blocks.push({
+        type: 'numbered',
+        prefix: numMatch[1],
+        spans: parseInlineSpans(numMatch[2]),
+      });
+      continue;
+    }
+
+    blocks.push({
+      type: 'paragraph',
+      spans: parseInlineSpans(trimmed),
+    });
+  }
+
+  // Strip trailing spacers
+  while (blocks.length > 0 && blocks[blocks.length - 1].type === 'spacer') {
+    blocks.pop();
+  }
+
+  return blocks;
+}
+
+interface PositionedLine {
+  blockType: ParsedBlock['type'];
+  level?: number;
+  prefix?: string;
+  segments: Array<{
+    text: string;
+    bold?: boolean;
+    italic?: boolean;
+    code?: boolean;
+    strike?: boolean;
+    width: number;
+  }>;
+  lineHeight: number;
+  marginTop: number;
+  isFirstLineOfBlock: boolean;
+}
+
+function getCanvasFont(
+  baseFont: string,
+  monoFont: string,
+  size: number,
+  opts: { bold?: boolean; italic?: boolean; code?: boolean }
+): string {
+  if (opts.code) {
+    return `500 ${Math.round(size * 0.9)}px ${monoFont}`;
+  }
+  const weight = opts.bold ? '700' : '400';
+  const style = opts.italic ? 'italic ' : '';
+  return `${style}${weight} ${size}px ${baseFont}`;
+}
+
+/**
+ * Wraps structured blocks into measured lines for pagination & drawing
+ */
+function layoutBlocks(
+  ctx: CanvasRenderingContext2D,
+  blocks: ParsedBlock[],
+  maxWidth: number,
+  baseFontSize: number,
+  baseFont: string,
+  monoFont: string
+): PositionedLine[] {
+  const lines: PositionedLine[] = [];
+
+  for (const block of blocks) {
+    if (block.type === 'spacer') {
+      lines.push({
+        blockType: 'spacer',
+        segments: [],
+        lineHeight: Math.round(baseFontSize * 0.6),
+        marginTop: 0,
+        isFirstLineOfBlock: true,
+      });
+      continue;
+    }
+
+    if (block.type === 'divider') {
+      lines.push({
+        blockType: 'divider',
+        segments: [],
+        lineHeight: 22,
+        marginTop: 8,
+        isFirstLineOfBlock: true,
+      });
+      continue;
+    }
+
+    const isHeading = block.type === 'heading';
+    const fontSize = isHeading
+      ? block.level === 1
+        ? Math.round(baseFontSize * 1.32)
+        : Math.round(baseFontSize * 1.15)
+      : block.type === 'quote'
+      ? Math.round(baseFontSize * 0.96)
+      : baseFontSize;
+
+    const lineHeight = Math.round(fontSize * 1.46);
+    const indent =
+      block.type === 'bullet' || block.type === 'numbered'
+        ? 36
+        : block.type === 'quote'
+        ? 26
+        : 0;
+    const availableWidth = maxWidth - indent;
+
+    // Flatten spans into word tokens preserving styling
+    const wordTokens: Array<{
+      text: string;
+      bold?: boolean;
+      italic?: boolean;
+      code?: boolean;
+      strike?: boolean;
+    }> = [];
+
+    for (const span of block.spans) {
+      const parts = span.text.split(/(\s+)/);
+      for (const part of parts) {
+        if (!part) continue;
+        wordTokens.push({
+          text: part,
+          bold: span.bold || isHeading,
+          italic: span.italic || block.type === 'quote',
+          code: span.code,
+          strike: span.strike,
+        });
+      }
+    }
+
+    let currentSegments: PositionedLine['segments'] = [];
+    let currentLineWidth = 0;
+    let isFirst = true;
+
+    const pushLine = () => {
+      lines.push({
+        blockType: block.type,
+        level: block.level,
+        prefix: isFirst ? block.prefix : undefined,
+        segments: currentSegments,
+        lineHeight,
+        marginTop: isFirst && isHeading ? 8 : 0,
+        isFirstLineOfBlock: isFirst,
+      });
+      currentSegments = [];
+      currentLineWidth = 0;
+      isFirst = false;
+    };
+
+    for (const token of wordTokens) {
+      const isWhitespace = /^\s+$/.test(token.text);
+      if (isWhitespace && currentSegments.length === 0) {
+        continue;
+      }
+
+      ctx.font = getCanvasFont(baseFont, monoFont, fontSize, token);
+      const tokenWidth = ctx.measureText(token.text).width;
+
+      if (currentLineWidth + tokenWidth > availableWidth && currentSegments.length > 0 && !isWhitespace) {
+        pushLine();
+      }
+
+      // Break single ultra-long words if wider than availableWidth
+      if (tokenWidth > availableWidth && !isWhitespace) {
+        let chunk = '';
+        for (const ch of token.text) {
+          const nextChunk = chunk + ch;
+          const nextW = ctx.measureText(nextChunk).width;
+          if (currentLineWidth + nextW > availableWidth && chunk.length > 0) {
+            currentSegments.push({ ...token, text: chunk, width: ctx.measureText(chunk).width });
+            pushLine();
+            chunk = ch;
+          } else {
+            chunk = nextChunk;
+          }
+        }
+        if (chunk) {
+          const w = ctx.measureText(chunk).width;
+          currentSegments.push({ ...token, text: chunk, width: w });
+          currentLineWidth += w;
+        }
+        continue;
+      }
+
+      if (!(isWhitespace && currentSegments.length === 0)) {
+        currentSegments.push({ ...token, width: tokenWidth });
+        currentLineWidth += tokenWidth;
+      }
+    }
+
+    if (currentSegments.length > 0 || isFirst) {
+      pushLine();
+    }
+  }
+
+  return lines;
+}
+
+function paginateLines(lines: PositionedLine[], maxPageHeight: number): PositionedLine[][] {
+  if (lines.length === 0) return [[]];
+
+  const pages: PositionedLine[][] = [];
+  let currentPage: PositionedLine[] = [];
+  let currentHeight = 0;
+
+  for (const line of lines) {
+    // Skip leading spacer on a brand-new page
+    if (currentPage.length === 0 && line.blockType === 'spacer') {
+      continue;
+    }
+
+    const needed = line.lineHeight + line.marginTop;
+    if (currentHeight + needed > maxPageHeight && currentPage.length > 0) {
+      // Trim trailing spacer from previous page
+      while (currentPage.length > 0 && currentPage[currentPage.length - 1].blockType === 'spacer') {
+        currentPage.pop();
+      }
+      pages.push(currentPage);
+      currentPage = [];
+      currentHeight = 0;
+
+      if (line.blockType === 'spacer') continue;
+    }
+
+    currentPage.push(line);
+    currentHeight += needed;
+  }
+
+  if (currentPage.length > 0) {
+    pages.push(currentPage);
+  }
+
+  return pages.length > 0 ? pages : [[]];
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function drawLinesOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  lines: PositionedLine[],
+  startX: number,
+  startY: number,
+  maxWidth: number,
+  baseFontSize: number,
+  baseFont: string,
+  monoFont: string,
+  theme: {
+    textColor: string;
+    headingColor: string;
+    accentColor: string;
+    quoteBarColor: string;
+    codeBg: string;
+    codeColor: string;
+    dividerColor: string;
+  }
+) {
+  let y = startY;
+
+  for (const line of lines) {
+    y += line.marginTop;
+
+    if (line.blockType === 'spacer') {
+      y += line.lineHeight;
+      continue;
+    }
+
+    if (line.blockType === 'divider') {
+      ctx.save();
+      ctx.strokeStyle = theme.dividerColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(startX, y + line.lineHeight / 2);
+      ctx.lineTo(startX + maxWidth, y + line.lineHeight / 2);
+      ctx.stroke();
+      ctx.restore();
+      y += line.lineHeight;
+      continue;
+    }
+
+    const isHeading = line.blockType === 'heading';
+    const fontSize = isHeading
+      ? line.level === 1
+        ? Math.round(baseFontSize * 1.32)
+        : Math.round(baseFontSize * 1.15)
+      : line.blockType === 'quote'
+      ? Math.round(baseFontSize * 0.96)
+      : baseFontSize;
+
+    const indent =
+      line.blockType === 'bullet' || line.blockType === 'numbered'
+        ? 36
+        : line.blockType === 'quote'
+        ? 26
+        : 0;
+
+    // Quote left bar
+    if (line.blockType === 'quote') {
+      ctx.save();
+      ctx.fillStyle = theme.quoteBarColor;
+      ctx.fillRect(startX + 4, y + 4, 5, line.lineHeight - 6);
+      ctx.restore();
+    }
+
+    // Bullet / Number prefix
+    if (line.prefix) {
+      ctx.save();
+      ctx.font = `700 ${fontSize}px ${baseFont}`;
+      ctx.fillStyle = theme.accentColor;
+      ctx.textBaseline = 'top';
+      ctx.fillText(line.prefix, startX + 2, y + 2);
+      ctx.restore();
+    }
+
+    let x = startX + indent;
+    const textY = y + Math.round((line.lineHeight - fontSize) * 0.25);
+
+    for (const seg of line.segments) {
+      ctx.save();
+      ctx.font = getCanvasFont(baseFont, monoFont, fontSize, seg);
+      ctx.textBaseline = 'top';
+
+      if (seg.code) {
+        const padX = 6;
+        const padY = 2;
+        ctx.fillStyle = theme.codeBg;
+        drawRoundedRect(ctx, x - 1, textY - padY, seg.width + padX, fontSize + padY * 2, 6);
+        ctx.fill();
+        ctx.fillStyle = theme.codeColor;
+        ctx.fillText(seg.text, x + 2, textY);
+      } else {
+        ctx.fillStyle = isHeading ? theme.headingColor : theme.textColor;
+        ctx.fillText(seg.text, x, textY);
+      }
+
+      if (seg.strike) {
+        ctx.strokeStyle = theme.textColor;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, textY + fontSize * 0.52);
+        ctx.lineTo(x + seg.width, textY + fontSize * 0.52);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      x += seg.width;
+    }
+
+    y += line.lineHeight;
+  }
+}
+
+async function loadCorsSafeImage(src?: string): Promise<HTMLImageElement | null> {
+  if (!src) return null;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = setTimeout(() => resolve(null), 2200);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = src;
+  });
+}
+
+function drawAvatar(
+  ctx: CanvasRenderingContext2D,
+  avatarImg: HTMLImageElement | null,
+  authorName: string,
+  cx: number,
+  cy: number,
+  radius: number,
+  accentHex: string
+) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+
+  if (avatarImg) {
+    ctx.drawImage(avatarImg, cx - radius, cy - radius, radius * 2, radius * 2);
+  } else {
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+    const initials = (authorName || 'OT')
+      .trim()
+      .split(/\s+/)
+      .map((n) => n[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `700 ${Math.round(radius * 0.78)}px Inter, system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(initials || 'OT', cx, cy + 2);
+  }
+  ctx.restore();
+
+  // Subtle ring border
+  ctx.save();
+  ctx.strokeStyle = 'rgba(15, 118, 110, 0.25)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function createHiResCanvas(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(SLIDE_W * SCALE);
+  canvas.height = Math.round(SLIDE_H * SCALE);
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(SCALE, SCALE);
+  return { canvas, ctx };
+}
+
+/**
+ * Renders all carousel slides (Polished + Raw Human Origin, auto-paginated if long)
+ * as high-resolution Data URLs for both live preview and PDF export.
+ */
+export async function renderLinkedInCarouselSlides(post: PostData): Promise<CarouselSlide[]> {
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+
+  const avatarImg = await loadCorsSafeImage(post.authorAvatar);
+
+  const sansFont = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  const serifFont = 'Merriweather, Georgia, serif';
+  const monoFont = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+
+  // Measure & paginate Polished content
+  const { ctx: measureCtx } = createHiResCanvas();
+
+  const polishedBlocks = parseContentBlocks(post.polishedContent || '(No polished content yet)');
+  const polishedTitle =
+    post.title?.trim() && post.title.trim() !== post.id ? post.title.trim() : '';
+
+  const polishedFontSize = (post.polishedContent || '').length > 900 ? 25 : 28;
+  const polishedTextMaxWidth = SLIDE_W - 200;
+  const polishedLines = layoutBlocks(
+    measureCtx,
+    polishedBlocks,
+    polishedTextMaxWidth,
+    polishedFontSize,
+    sansFont,
+    monoFont
+  );
+
+  // Reserve room for optional title on page 1
+  const polishedTitleHeight = polishedTitle ? 72 : 0;
+  const polishedBodyAreaHeight = 760 - polishedTitleHeight;
+  const polishedPages = paginateLines(polishedLines, polishedBodyAreaHeight);
+
+  // Measure & paginate Raw Human Thinking content
+  const rawBlocks = parseContentBlocks(post.rawContent || '(No raw thoughts captured yet)');
+  const rawFontSize = (post.rawContent || '').length > 950 ? 22 : 24;
+  const rawTextMaxWidth = SLIDE_W - 250;
+  const rawLines = layoutBlocks(
+    measureCtx,
+    rawBlocks,
+    rawTextMaxWidth,
+    rawFontSize,
+    monoFont,
+    monoFont
+  );
+
+  const rawBodyAreaHeight = 840;
+  const rawPages = paginateLines(rawLines, rawBodyAreaHeight);
+
+  const totalSlides = polishedPages.length + rawPages.length;
+  const slides: CarouselSlide[] = [];
+
+  // ----------------------------------------------------------------------
+  // RENDER POLISHED SLIDE(S)
+  // ----------------------------------------------------------------------
+  polishedPages.forEach((pageLines, idx) => {
+    const pageNum = idx + 1;
+    const { canvas, ctx } = createHiResCanvas();
+
+    // Warm editorial paper canvas
+    ctx.fillStyle = '#FCFBF8';
+    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+
+    // Subtle dot grid texture
+    ctx.fillStyle = 'rgba(120, 113, 108, 0.14)';
+    for (let gx = 28; gx < SLIDE_W; gx += 28) {
+      for (let gy = 28; gy < SLIDE_H; gy += 28) {
+        ctx.fillRect(gx, gy, 1.5, 1.5);
+      }
+    }
+
+    // Top gradient bar (Teal -> Amber)
+    const grad = ctx.createLinearGradient(0, 0, SLIDE_W, 0);
+    grad.addColorStop(0, '#0F766E');
+    grad.addColorStop(1, '#D97706');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, SLIDE_W, 14);
+
+    // Top Segmented Switch Bar
+    ctx.fillStyle = '#F4F1EA';
+    drawRoundedRect(ctx, 60, 44, SLIDE_W - 120, 74, 18);
+    ctx.fill();
+    ctx.strokeStyle = '#E7E2D8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Active Pill: AI Polished
+    ctx.fillStyle = '#0F766E';
+    drawRoundedRect(ctx, 70, 54, 430, 54, 12);
+    ctx.fill();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `700 22px ${sansFont}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('1. AI Polished Takeaway', 102, 81);
+
+    // Inactive Pill: Raw Human Origin
+    ctx.fillStyle = '#57534E';
+    ctx.font = `600 21px ${sansFont}`;
+    ctx.fillText('2. Raw Human Origin  →', 535, 81);
+
+    // Slide Counter Badge on right
+    ctx.fillStyle = '#E7E2D8';
+    drawRoundedRect(ctx, 886, 61, 118, 40, 20);
+    ctx.fill();
+    ctx.fillStyle = '#44403C';
+    ctx.font = `700 18px ${monoFont}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`${pageNum} / ${totalSlides}`, 945, 81);
+    ctx.textAlign = 'left';
+
+    // Author Header Card
+    ctx.fillStyle = '#FFFFFF';
+    drawRoundedRect(ctx, 60, 142, SLIDE_W - 120, 120, 20);
+    ctx.fill();
+    ctx.strokeStyle = '#E7E2D8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    drawAvatar(ctx, avatarImg, post.authorName, 126, 202, 38, '#0F766E');
+
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#1C1917';
+    ctx.font = `700 28px ${sansFont}`;
+    ctx.fillText(post.authorName || 'Author', 184, 194);
+
+    if (post.authorHandle) {
+      const nameWidth = ctx.measureText(post.authorName || 'Author').width;
+      ctx.fillStyle = '#78716C';
+      ctx.font = `500 20px ${monoFont}`;
+      ctx.fillText(post.authorHandle, Math.min(198 + nameWidth, 720), 194);
+    }
+
+    if (post.authorTitle) {
+      ctx.fillStyle = '#57534E';
+      ctx.font = `400 20px ${sansFont}`;
+      let headline = post.authorTitle;
+      while (headline.length > 10 && ctx.measureText(headline).width > 740) {
+        headline = headline.slice(0, -4) + '...';
+      }
+      ctx.fillText(headline, 184, 230);
+    }
+
+    // Main Content Card
+    ctx.save();
+    ctx.shadowColor = 'rgba(28, 25, 23, 0.06)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
+    ctx.fillStyle = '#FFFFFF';
+    drawRoundedRect(ctx, 60, 286, SLIDE_W - 120, 904, 24);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = '#E7E2D8';
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, 60, 286, SLIDE_W - 120, 904, 24);
+    ctx.stroke();
+
+    // Left accent stripe inside card
+    ctx.fillStyle = '#0F766E';
+    drawRoundedRect(ctx, 60, 286, 10, 904, 4);
+    ctx.fill();
+
+    let bodyStartY = 334;
+
+    // Optional Post Title on first page
+    if (idx === 0 && polishedTitle) {
+      ctx.fillStyle = '#1C1917';
+      ctx.font = `700 32px ${serifFont}`;
+      ctx.textBaseline = 'top';
+      let titleText = polishedTitle;
+      while (titleText.length > 8 && ctx.measureText(titleText).width > polishedTextMaxWidth) {
+        titleText = titleText.slice(0, -4) + '...';
+      }
+      ctx.fillText(titleText, 104, bodyStartY);
+      bodyStartY += 54;
+
+      ctx.strokeStyle = '#E7E2D8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(104, bodyStartY);
+      ctx.lineTo(SLIDE_W - 96, bodyStartY);
+      ctx.stroke();
+      bodyStartY += 24;
+    }
+
+    drawLinesOnCanvas(
+      ctx,
+      pageLines,
+      104,
+      bodyStartY,
+      polishedTextMaxWidth,
+      polishedFontSize,
+      sansFont,
+      monoFont,
+      {
+        textColor: '#292524',
+        headingColor: '#0F766E',
+        accentColor: '#0F766E',
+        quoteBarColor: '#0F766E',
+        codeBg: '#F4F1EA',
+        codeColor: '#9A3412',
+        dividerColor: '#E7E2D8',
+      }
+    );
+
+    // Tags strip at bottom of content card (on last polished page)
+    if (idx === polishedPages.length - 1 && post.tags && post.tags.length > 0) {
+      ctx.font = `600 19px ${sansFont}`;
+      ctx.fillStyle = '#0F766E';
+      ctx.textBaseline = 'bottom';
+      const tagsStr = post.tags.slice(0, 5).join('   ');
+      ctx.fillText(tagsStr, 104, 1158);
+    }
+
+    // Bottom Call-to-Flip Footer
+    ctx.fillStyle = '#0F766E';
+    drawRoundedRect(ctx, 60, 1220, SLIDE_W - 120, 76, 18);
+    ctx.fill();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `700 24px ${sansFont}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const footerText =
+      idx < polishedPages.length - 1
+        ? 'Swipe to continue polished post  →'
+        : 'Swipe to next slide to read the unfiltered human draft  →';
+    ctx.fillText(footerText, SLIDE_W / 2, 1258);
+    ctx.textAlign = 'left';
+
+    slides.push({
+      dataUrl: canvas.toDataURL('image/png'),
+      label: polishedPages.length > 1 ? `AI Polished (${idx + 1}/${polishedPages.length})` : 'AI Polished Post',
+      kind: 'polished',
+      pageNumber: pageNum,
+    });
   });
 
-  const width = 1080;
-  const height = 1350;
-
   // ----------------------------------------------------------------------
-  // SLIDE 1: POLISHED VERSION
+  // RENDER RAW HUMAN THINKING SLIDE(S)
   // ----------------------------------------------------------------------
-  // Background
-  doc.setFillColor(15, 23, 42); // slate-900
-  doc.rect(0, 0, width, height, 'F');
+  rawPages.forEach((pageLines, idx) => {
+    const pageNum = polishedPages.length + idx + 1;
+    const { canvas, ctx } = createHiResCanvas();
 
-  // Accent Gradient bar top
-  doc.setFillColor(59, 130, 246); // blue-500
-  doc.rect(0, 0, width, 16, 'F');
+    // Warm notebook paper background
+    ctx.fillStyle = '#FFFDF7';
+    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
 
-  // Top Navigation / Carousel Indicator
-  doc.setFillColor(30, 41, 59); // slate-800
-  doc.roundedRect(60, 50, width - 120, 80, 20, 20, 'F');
+    // Ruled horizontal notebook lines
+    ctx.strokeStyle = '#EDE8DD';
+    ctx.lineWidth = 1.5;
+    for (let ny = 154; ny < SLIDE_H - 110; ny += 36) {
+      ctx.beginPath();
+      ctx.moveTo(0, ny);
+      ctx.lineTo(SLIDE_W, ny);
+      ctx.stroke();
+    }
 
-  // Active Pill: Polished
-  doc.setFillColor(37, 99, 235); // blue-600
-  doc.roundedRect(75, 62, 380, 56, 14, 14, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(26);
-  doc.text('✨ 1. AI Polished Post', 110, 99);
+    // Red notebook vertical margin line
+    ctx.strokeStyle = '#FCA5A5';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(148, 0);
+    ctx.lineTo(148, SLIDE_H);
+    ctx.stroke();
 
-  // Inactive Pill: Raw Thinking
-  doc.setTextColor(148, 163, 184); // slate-400
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(24);
-  doc.text('🧠 2. Raw Human Origin ▶', 520, 99);
+    // Amber top tape strip
+    ctx.fillStyle = 'rgba(252, 211, 77, 0.55)';
+    drawRoundedRect(ctx, SLIDE_W / 2 - 110, 0, 220, 22, 6);
+    ctx.fill();
 
-  // Author Header
-  doc.setFillColor(30, 41, 59); // slate-800
-  doc.roundedRect(60, 160, width - 120, 120, 16, 16, 'F');
+    // Top Toggle Bar
+    ctx.fillStyle = '#FEF3C7';
+    drawRoundedRect(ctx, 60, 44, SLIDE_W - 120, 74, 18);
+    ctx.fill();
+    ctx.strokeStyle = '#FCD34D';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-  // Avatar placeholder circle
-  doc.setFillColor(59, 130, 246);
-  doc.circle(130, 220, 40, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(36);
-  const initials = post.authorName.split(' ').map(n => n[0]).join('').slice(0, 2);
-  doc.text(initials, 114, 232);
+    ctx.fillStyle = '#78716C';
+    ctx.font = `600 21px ${sansFont}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('←  1. AI Polished', 96, 81);
 
-  // Author details
-  doc.setFontSize(32);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(248, 250, 252);
-  doc.text(post.authorName, 195, 205);
+    // Active Pill: Original Human Thinking
+    ctx.fillStyle = '#B45309';
+    drawRoundedRect(ctx, 410, 54, 462, 54, 12);
+    ctx.fill();
 
-  doc.setFontSize(20);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(148, 163, 184);
-  const titleLine = doc.splitTextToSize(post.authorTitle, 750);
-  doc.text(titleLine[0] || '', 195, 235);
-  if (titleLine[1]) {
-    doc.text(titleLine[1], 195, 258);
-  }
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `700 22px ${sansFont}`;
+    ctx.fillText('2. Original Human Thinking', 446, 81);
 
-  // Polished Content Card
-  doc.setFillColor(30, 41, 59, 0.6);
-  doc.roundedRect(60, 310, width - 120, 870, 20, 20, 'F');
+    // Slide Counter Badge
+    ctx.fillStyle = '#FDE68A';
+    drawRoundedRect(ctx, 886, 61, 118, 40, 20);
+    ctx.fill();
+    ctx.fillStyle = '#78350F';
+    ctx.font = `700 18px ${monoFont}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`${pageNum} / ${totalSlides}`, 945, 81);
+    ctx.textAlign = 'left';
 
-  // Content text
-  doc.setTextColor(241, 245, 249);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(28);
-  const polishedLines = doc.splitTextToSize(post.polishedContent, width - 200);
-  
-  // Render with line spacing
-  let currentY = 370;
-  for (let i = 0; i < Math.min(polishedLines.length, 25); i++) {
-    doc.text(polishedLines[i], 100, currentY);
-    currentY += 34;
-  }
+    // Origin Context Sticky Card
+    ctx.fillStyle = '#FEF3C7';
+    drawRoundedRect(ctx, 174, 146, SLIDE_W - 234, 112, 14);
+    ctx.fill();
+    ctx.strokeStyle = '#F59E0B';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-  // Footer Banner: Call to Flip
-  doc.setFillColor(37, 99, 235); // blue-600
-  doc.roundedRect(60, 1210, width - 120, 80, 18, 18, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(26);
-  doc.text('Swipe or click next slide to read the unfiltered human draft ➔', width / 2, 1258, { align: 'center' });
+    // Left sticky accent
+    ctx.fillStyle = '#D97706';
+    drawRoundedRect(ctx, 174, 146, 10, 112, 4);
+    ctx.fill();
 
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#78350F';
+    ctx.font = `700 19px ${sansFont}`;
+    ctx.fillText('UNFILTERED HUMAN ORIGIN', 204, 164);
 
-  // ----------------------------------------------------------------------
-  // SLIDE 2: RAW HUMAN THINKING
-  // ----------------------------------------------------------------------
-  doc.addPage([1080, 1350], 'portrait');
+    if (post.rawNoteDate) {
+      ctx.fillStyle = '#92400E';
+      ctx.font = `600 17px ${monoFont}`;
+      ctx.textAlign = 'right';
+      ctx.fillText(post.rawNoteDate, SLIDE_W - 84, 165);
+      ctx.textAlign = 'left';
+    }
 
-  // Background - Authentic Cream Paper
-  doc.setFillColor(254, 252, 232); // paper yellow / warm amber
-  doc.rect(0, 0, width, height, 'F');
+    ctx.fillStyle = '#92400E';
+    ctx.font = `italic 19px ${sansFont}`;
+    const originText = post.rawNoteContext?.trim() || 'Captured raw notes before AI polishing';
+    let originDisplay = originText;
+    while (originDisplay.length > 10 && ctx.measureText(originDisplay).width > SLIDE_W - 300) {
+      originDisplay = originDisplay.slice(0, -4) + '...';
+    }
+    ctx.fillText(originDisplay, 204, 202);
 
-  // Notebook red margin line
-  doc.setDrawColor(248, 113, 113); // red-400
-  doc.setLineWidth(3);
-  doc.line(160, 0, 160, height);
+    // Raw Content Body
+    drawLinesOnCanvas(
+      ctx,
+      pageLines,
+      178,
+      292,
+      rawTextMaxWidth,
+      rawFontSize,
+      monoFont,
+      monoFont,
+      {
+        textColor: '#1C1917',
+        headingColor: '#92400E',
+        accentColor: '#B45309',
+        quoteBarColor: '#D97706',
+        codeBg: '#FEF3C7',
+        codeColor: '#78350F',
+        dividerColor: '#E7E2D8',
+      }
+    );
 
-  // Ruled horizontal lines
-  doc.setDrawColor(226, 232, 240); // slate-200
-  doc.setLineWidth(1);
-  for (let y = 180; y < height - 100; y += 40) {
-    doc.line(0, y, width, y);
-  }
+    // Bottom Editorial Footer
+    ctx.fillStyle = '#F4F1EA';
+    drawRoundedRect(ctx, 60, 1220, SLIDE_W - 120, 76, 18);
+    ctx.fill();
+    ctx.strokeStyle = '#E7E2D8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-  // Top Toggle Bar
-  doc.setFillColor(253, 230, 138); // amber-200
-  doc.roundedRect(60, 40, width - 120, 75, 18, 18, 'F');
+    ctx.fillStyle = '#57534E';
+    ctx.font = `600 20px ${sansFont}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const rawFooter =
+      idx < rawPages.length - 1
+        ? 'Swipe to continue raw notes  →'
+        : `Original Thinking  •  ${post.authorName || 'Author'}  (${post.authorHandle || ''})`;
+    ctx.fillText(rawFooter, SLIDE_W / 2, 1258);
+    ctx.textAlign = 'left';
 
-  doc.setTextColor(100, 116, 139);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(22);
-  doc.text('◀ 1. AI Polished', 100, 85);
+    slides.push({
+      dataUrl: canvas.toDataURL('image/png'),
+      label: rawPages.length > 1 ? `Raw Thinking (${idx + 1}/${rawPages.length})` : 'Raw Human Origin',
+      kind: 'raw',
+      pageNumber: pageNum,
+    });
+  });
 
-  // Active Pill: Raw Human
-  doc.setFillColor(217, 119, 6); // amber-600
-  doc.roundedRect(480, 50, 520, 55, 14, 14, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(24);
-  doc.text('🧠 2. The Original Human Thinking', 510, 85);
+  return slides;
+}
 
-  // Digital Sticky Note Badge
-  doc.setFillColor(254, 240, 138); // yellow-200
-  doc.roundedRect(180, 140, 720, 95, 12, 12, 'F');
-  doc.setDrawColor(234, 179, 8); // yellow-500
-  doc.setLineWidth(2);
-  doc.roundedRect(180, 140, 720, 95, 12, 12, 'D');
+/**
+ * Generates an in-feed PDF Carousel for LinkedIn from the rendered slides.
+ */
+export async function generateLinkedInCarouselPdf(
+  post: PostData,
+  preRenderedSlides?: CarouselSlide[]
+): Promise<void> {
+  const slides =
+    preRenderedSlides && preRenderedSlides.length > 0
+      ? preRenderedSlides
+      : await renderLinkedInCarouselSlides(post);
 
-  doc.setTextColor(113, 63, 18); // yellow-900
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(20);
-  doc.text('📌 CONTEXT & ORIGIN (UNFILTERED)', 210, 172);
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'pt',
+    format: [SLIDE_W, SLIDE_H],
+    compress: true,
+  });
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(18);
-  doc.setTextColor(146, 64, 14);
-  const contextLines = doc.splitTextToSize(`${post.rawNoteDate} • ${post.rawNoteContext}`, 660);
-  doc.text(contextLines[0] || '', 210, 198);
-  if (contextLines[1]) doc.text(contextLines[1], 210, 218);
+  slides.forEach((slide, index) => {
+    if (index > 0) {
+      doc.addPage([SLIDE_W, SLIDE_H], 'portrait');
+    }
+    doc.addImage(slide.dataUrl, 'PNG', 0, 0, SLIDE_W, SLIDE_H, undefined, 'FAST');
+  });
 
-  // Raw Content
-  doc.setTextColor(30, 41, 59); // slate-800
-  doc.setFont('courier', 'bold'); // Monospace/typewriter aesthetic
-  doc.setFontSize(25);
-  const rawLines = doc.splitTextToSize(post.rawContent, width - 260);
-
-  currentY = 280;
-  for (let i = 0; i < Math.min(rawLines.length, 26); i++) {
-    doc.text(rawLines[i], 190, currentY);
-    currentY += 36;
-  }
-
-  // Footer Tag
-  doc.setFillColor(241, 245, 249);
-  doc.roundedRect(60, 1220, width - 120, 70, 14, 14, 'F');
-  doc.setTextColor(71, 85, 105);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(20);
-  doc.text('Original Thinking Engine • Proof of Authenticity in the Age of AI', width / 2, 1262, { align: 'center' });
-
-  // Save the document
-  doc.save(`${post.id}-linkedin-toggle-carousel.pdf`);
+  const safeId = (post.id || 'original-thinking').replace(/[^a-zA-Z0-9_-]/g, '-');
+  doc.save(`${safeId}-linkedin-toggle-carousel.pdf`);
 }

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  X, Copy, Check, Download, FileText, Share2, Layers,
-  Sparkles, CheckCircle2, Globe, Link2, AlertTriangle
+  X, Copy, Check, Download, Share2, Layers,
+  Sparkles, CheckCircle2, Globe, Link2, AlertTriangle,
+  ChevronLeft, ChevronRight, Loader2
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PostData, ArtifactRecord } from '../types';
@@ -11,7 +12,11 @@ import {
   generateEmbedHtml,
   detectMarkdownSyntax
 } from '../utils/formatters';
-import { generateLinkedInCarouselPdf } from '../utils/pdfGenerator';
+import {
+  generateLinkedInCarouselPdf,
+  renderLinkedInCarouselSlides,
+  CarouselSlide
+} from '../utils/pdfGenerator';
 
 interface ExportModalProps {
   post: PostData;
@@ -32,6 +37,39 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [includeFold, setIncludeFold] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+
+  const [previewSlides, setPreviewSlides] = useState<CarouselSlide[]>([]);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
+
+  // Render live carousel preview whenever modal is open on the PDF tab
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'pdf') return;
+
+    let cancelled = false;
+    setPreviewLoading(true);
+    setPreviewError('');
+    setActiveSlideIndex(0);
+
+    renderLinkedInCarouselSlides(post)
+      .then((slides) => {
+        if (cancelled) return;
+        setPreviewSlides(slides);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error('Carousel preview error:', err);
+        setPreviewError('Failed to render carousel preview.');
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, activeTab, post]);
 
   if (!isOpen) return null;
 
@@ -63,10 +101,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const handleDownloadPdf = async () => {
     try {
       setIsGeneratingPdf(true);
-      await generateLinkedInCarouselPdf(post);
+      await generateLinkedInCarouselPdf(post, previewSlides.length > 0 ? previewSlides : undefined);
       onRecordArtifact?.({
         type: 'linkedin-pdf',
-        label: 'LinkedIn PDF Carousel (1080x1350)',
+        label: `LinkedIn PDF Carousel (${previewSlides.length || 2} slides, 1080x1350)`,
         generatedAt: new Date().toISOString(),
       });
       triggerConfetti();
@@ -236,37 +274,107 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </div>
           )}
 
-          {/* TAB 2: LINKEDIN PDF CAROUSEL (IN-FEED TOGGLE) */}
+          {/* TAB 2: LINKEDIN PDF CAROUSEL (IN-FEED TOGGLE WITH LIVE PREVIEW) */}
           {activeTab === 'pdf' && (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs leading-relaxed space-y-2">
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs leading-relaxed space-y-1.5">
                 <p className="font-bold text-amber-900 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-amber-700" aria-hidden="true" />
                   How the In-Feed Carousel Works:
                 </p>
-                <ol className="list-decimal pl-4 space-y-1 text-amber-900">
-                  <li>Download this customized 2-slide PDF document.</li>
-                  <li>In LinkedIn, click <strong>&ldquo;Start a post&rdquo;</strong> ➔ click the <strong>Document icon</strong>.</li>
-                  <li>Upload the PDF. <strong>Slide 1</strong> shows the polished takeaway; <strong>Slide 2</strong> is the raw human origin card.</li>
-                  <li>LinkedIn readers can click the arrow right inside the feed to flip between both layers!</li>
-                </ol>
+                <p className="text-amber-900">
+                  Upload this PDF via LinkedIn&apos;s <strong>Document</strong> button in &ldquo;Start a post&rdquo;. Readers flip directly inside the feed between your polished takeaway and your unfiltered human draft.
+                </p>
               </div>
 
-              <div className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-stone-300 rounded-xl bg-[#FCFBF8] text-center gap-3">
-                <FileText className="w-12 h-12 text-amber-600" aria-hidden="true" />
-                <div>
-                  <h4 className="text-sm font-bold text-stone-900">LinkedIn Toggle Carousel Document</h4>
-                  <p className="text-xs text-stone-500">Optimized 4:5 portrait ratio (1080x1350) for mobile &amp; desktop feeds</p>
+              {/* LIVE CAROUSEL PREVIEW */}
+              <div className="rounded-2xl border border-stone-200 bg-[#F4F1EA] p-3.5 sm:p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {previewSlides.map((slide, idx) => (
+                      <button
+                        key={slide.pageNumber}
+                        type="button"
+                        onClick={() => setActiveSlideIndex(idx)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border ${
+                          activeSlideIndex === idx
+                            ? slide.kind === 'polished'
+                              ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+                              : 'bg-amber-700 text-white border-amber-700 shadow-sm'
+                            : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
+                        }`}
+                      >
+                        {slide.pageNumber}. {slide.label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[11px] font-mono text-stone-500">
+                    4:5 • 1080×1350 • {previewSlides.length || 2} slides
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleDownloadPdf}
-                  disabled={isGeneratingPdf}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs sm:text-sm shadow-sm transition"
-                >
-                  <Download className="w-4 h-4" aria-hidden="true" />
-                  <span>{isGeneratingPdf ? 'Generating PDF...' : 'Download Carousel PDF'}</span>
-                </button>
+
+                {previewLoading ? (
+                  <div className="aspect-[4/5] max-w-[340px] mx-auto rounded-xl bg-white border border-stone-200 flex flex-col items-center justify-center gap-2 text-xs text-stone-500">
+                    <Loader2 className="w-6 h-6 animate-spin text-teal-700" aria-hidden="true" />
+                    <span>Rendering slide preview...</span>
+                  </div>
+                ) : previewError ? (
+                  <div className="p-6 text-center text-xs text-red-700 bg-red-50 rounded-xl border border-red-200">
+                    {previewError}
+                  </div>
+                ) : previewSlides.length > 0 ? (
+                  <div className="relative flex items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveSlideIndex((prev) =>
+                          prev === 0 ? previewSlides.length - 1 : prev - 1
+                        )
+                      }
+                      aria-label="Previous carousel slide"
+                      className="h-9 w-9 rounded-full bg-white border border-stone-300 shadow-sm text-stone-700 hover:text-stone-950 hover:bg-stone-50 inline-flex items-center justify-center shrink-0 transition"
+                    >
+                      <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                    </button>
+
+                    <div className="w-full max-w-[330px] sm:max-w-[360px] rounded-xl overflow-hidden border border-stone-300 shadow-lg bg-white">
+                      <img
+                        src={previewSlides[activeSlideIndex]?.dataUrl}
+                        alt={`Carousel Slide ${activeSlideIndex + 1}: ${previewSlides[activeSlideIndex]?.label}`}
+                        className="w-full h-auto block"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveSlideIndex((prev) =>
+                          prev === previewSlides.length - 1 ? 0 : prev + 1
+                        )
+                      }
+                      aria-label="Next carousel slide"
+                      className="h-9 w-9 rounded-full bg-white border border-stone-300 shadow-sm text-stone-700 hover:text-stone-950 hover:bg-stone-50 inline-flex items-center justify-center shrink-0 transition"
+                    >
+                      <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : null}
+
+                {/* Download CTA */}
+                <div className="pt-1 flex flex-col sm:flex-row items-center justify-between gap-2.5 border-t border-stone-200/80">
+                  <p className="text-[11px] text-stone-600">
+                    Exact WYSIWYG preview of the PDF slides that will be downloaded.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    disabled={isGeneratingPdf || previewLoading}
+                    className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs sm:text-sm shadow-sm transition disabled:opacity-50 shrink-0"
+                  >
+                    <Download className="w-4 h-4" aria-hidden="true" />
+                    <span>{isGeneratingPdf ? 'Generating PDF...' : 'Download Carousel PDF'}</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
