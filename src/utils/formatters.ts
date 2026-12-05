@@ -67,3 +67,26 @@ export function detectAiTropes(polished: string): string[] {
   const lowerPolished = polished.toLowerCase();
   return aiTropeList.filter((trope) => lowerPolished.includes(trope));
 }
+
+/**
+ * Detects Markdown / rich-text formatting tokens that standard LinkedIn and X
+ * plain-text feed composers will display literally rather than render.
+ */
+export function detectMarkdownSyntax(text: string): string[] {
+  if (!text) return [];
+  const found: string[] = [];
+
+  if (/^#{1,6}\s+\S/m.test(text)) found.push('Headings (#)');
+  if (/\*\*[^*\n]+\*\*|__[^_\n]+__/.test(text)) found.push('Bold (**text**)');
+  if (/(?<!\*)\*[^*\s][^*\n]*?\*(?!\*)|(?<!_)_[^_\s][^_\n]*?_(?!_)/.test(text)) {
+    found.push('Italic (*text*)');
+  }
+  if (/~~[^~\n]+~~/.test(text)) found.push('Strikethrough (~~text~~)');
+  if (/```[\s\S]*?```|`[^`\n]+`/.test(text)) found.push('Code (`code`)');
+  if (/\[[^\]\n]+\]\([^)\s]+\)/.test(text)) found.push('Markdown links ([text](url))');
+  if (/^>\s+\S/m.test(text)) found.push('Blockquotes (>)');
+  if (/^(?:[-*]|\d+\.)\s+\[[ xX]\]/m.test(text)) found.push('Checklists (- [ ])');
+  if (/^(?:---|\*\*\*|___)\s*$/m.test(text)) found.push('Dividers (---)');
+
+  return found;
+}

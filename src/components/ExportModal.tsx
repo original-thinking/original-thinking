@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import {
   X, Copy, Check, Download, FileText, Share2, Layers,
-  ExternalLink, Sparkles, CheckCircle2, Globe, Link2
+  Sparkles, CheckCircle2, Globe, Link2, AlertTriangle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PostData, ArtifactRecord } from '../types';
 import {
   generateLinkedInText,
   generateXThread,
-  generateEmbedHtml
+  generateEmbedHtml,
+  detectMarkdownSyntax
 } from '../utils/formatters';
 import { generateLinkedInCarouselPdf } from '../utils/pdfGenerator';
 
@@ -79,6 +80,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const linkedInText = generateLinkedInText(post, includeFold);
   const xThread = generateXThread(post);
   const embedCode = generateEmbedHtml(post);
+  const linkedInMarkdownFound = detectMarkdownSyntax(linkedInText);
+  const xMarkdownFound = detectMarkdownSyntax(`${xThread.tweet1}\n${xThread.reply}`);
 
   return (
     <div
@@ -171,6 +174,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           {/* TAB 1: LINKEDIN TEXT */}
           {activeTab === 'linkedin' && (
             <div className="space-y-4">
+              {linkedInMarkdownFound.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="space-y-1">
+                    <p className="font-bold text-amber-900">
+                      Rich text / Markdown may not render on LinkedIn
+                    </p>
+                    <p className="text-amber-900/90 leading-relaxed">
+                      Detected {linkedInMarkdownFound.join(', ')}. Standard LinkedIn posts only support plain text, so Markdown symbols will appear literally. Use plain text—or switch to the <strong>LinkedIn PDF Carousel</strong> tab.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-between bg-[#FCFBF8] p-3.5 rounded-xl border border-stone-200">
                 <div>
                   <p className="text-xs font-semibold text-stone-900">Include Raw Thought Under &ldquo;See More&rdquo; Fold</p>
@@ -257,6 +274,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           {/* TAB 3: X (TWITTER) THREAD */}
           {activeTab === 'x' && (
             <div className="space-y-4">
+              {xMarkdownFound.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="space-y-1">
+                    <p className="font-bold text-amber-900">
+                      Rich text / Markdown may not render on X
+                    </p>
+                    <p className="text-amber-900/90 leading-relaxed">
+                      Detected {xMarkdownFound.join(', ')}. Standard X posts display plain text only, so Markdown markers (`**`, `#`, `[text](url)`, etc.) will show up as raw characters.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Tweet 1 */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">

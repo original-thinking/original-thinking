@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import {
   X, Send, CheckCircle2, AlertCircle, ExternalLink, RefreshCw,
-  ShieldCheck, FileText, MessageSquare, Layers, Globe, Link2, Copy, Check
+  ShieldCheck, FileText, MessageSquare, Layers, Globe, Link2, Copy, Check, AlertTriangle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PostData, AuthStatus, SocialPublishRecord, ArtifactRecord } from '../types';
-import { generateLinkedInText, generateXThread } from '../utils/formatters';
+import { generateLinkedInText, generateXThread, detectMarkdownSyntax } from '../utils/formatters';
 import {
   GitHubUser, getStoredDraftsRepo, getStoredPublicRepo,
   parseOwnerAndRepo, publishDraftToPublicRepo
@@ -58,6 +58,24 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   const publicRepoFullName = getStoredPublicRepo();
   const draftsRepoFullName = getStoredDraftsRepo();
   const canPublishPublicLink = Boolean(githubUser && publicRepoFullName);
+
+  // Warn only when publishing plain-text social posts (LinkedIn PDF Carousel does not need a warning)
+  const linkedInTextToSend = generateLinkedInText(post, linkedinFormat === 'text');
+  const xThreadPreview = generateXThread(post);
+  const isSendingPlainLinkedInText =
+    targetLinkedIn && authStatus.linkedin.connected && linkedinFormat === 'text';
+  const isSendingXText = targetX && authStatus.x.connected;
+  const xPreviewText =
+    xFormat === 'thread'
+      ? `${xThreadPreview.tweet1}\n${xThreadPreview.reply}`
+      : xThreadPreview.tweet1;
+
+  const plainSocialMarkdownWarnings = Array.from(
+    new Set([
+      ...(isSendingPlainLinkedInText ? detectMarkdownSyntax(linkedInTextToSend) : []),
+      ...(isSendingXText ? detectMarkdownSyntax(xPreviewText) : []),
+    ])
+  );
 
   const triggerConfetti = () => {
     confetti({
@@ -530,6 +548,26 @@ export const PublishModal: React.FC<PublishModalProps> = ({
             </div>
 
           </div>
+
+          {plainSocialMarkdownWarnings.length > 0 && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="font-bold text-amber-900">
+                  Rich text / Markdown may not render in social feed posts
+                </p>
+                <p className="text-amber-900/90 leading-relaxed">
+                  Detected {plainSocialMarkdownWarnings.join(', ')}. Standard{' '}
+                  {isSendingPlainLinkedInText && isSendingXText
+                    ? 'LinkedIn text posts and X posts'
+                    : isSendingPlainLinkedInText
+                    ? 'LinkedIn text posts'
+                    : 'X posts'}{' '}
+                  render plain text only, so Markdown syntax will appear literally. You can still post as-is, switch to plain text, or use the <strong>LinkedIn PDF Carousel</strong> format.
+                </p>
+              </div>
+            </div>
+          )}
 
           {publishError && (
             <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2">

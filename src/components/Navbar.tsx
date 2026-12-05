@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Brain, BookOpen, ChevronDown, FolderGit2, Menu, X, Check, Sparkles, Home
+  Brain, BookOpen, ChevronDown, FolderGit2, Menu, X, Check, Sparkles, Info
 } from 'lucide-react';
 import { GithubIcon } from './icons/GithubIcon';
 import { samplePresets } from '../data/samplePresets';
@@ -175,10 +175,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={onBackToLanding}
               className={`${menuButtonClass} bg-white border-stone-200 text-stone-700 hover:bg-[#F4F1EA] hover:text-stone-900`}
-              title="Return to product landing page"
+              title="About Original Thinking"
             >
-              <Home className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
-              <span>Home</span>
+              <Info className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
+              <span>About</span>
             </button>
           )}
         </nav>
@@ -298,8 +298,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               }}
               className="w-full min-h-[42px] px-3.5 rounded-xl bg-white border border-stone-200 text-xs font-semibold text-stone-800 hover:bg-[#F4F1EA] flex items-center gap-2 transition"
             >
-              <Home className="w-4 h-4 text-teal-700" aria-hidden="true" />
-              <span>Back to Landing Page</span>
+              <Info className="w-4 h-4 text-teal-700" aria-hidden="true" />
+              <span>About</span>
             </button>
           )}
         </div>

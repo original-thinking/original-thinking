@@ -1,10 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import {
   Sparkles, Brain, Clock, MapPin,
-  ChevronDown, ChevronUp, FileText, HardDrive
+  ChevronDown, ChevronUp, FileText, HardDrive, Maximize2, Loader2
 } from 'lucide-react';
 import { PostData } from '../types';
 import { getDefaultPostSlug } from '../services/githubStorage';
+import type { ExpandedPane } from './FullScreenMarkdownEditor';
+
+const FullScreenMarkdownEditor = lazy(() =>
+  import('./FullScreenMarkdownEditor').then((m) => ({
+    default: m.FullScreenMarkdownEditor,
+  }))
+);
 
 interface InputStudioProps {
   post: PostData;
@@ -20,6 +27,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({
   isProfileSaved = false,
 }) => {
   const [showAuthorSettings, setShowAuthorSettings] = useState(false);
+  const [expandedPane, setExpandedPane] = useState<ExpandedPane | null>(null);
 
   const polishedCharCount = post.polishedContent.length;
   const rawCharCount = post.rawContent.length;
@@ -52,11 +60,9 @@ export const InputStudio: React.FC<InputStudioProps> = ({
                     GitHub Avatar
                   </span>
                 )}
-                {isProfileSaved && (
-                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-stone-100 text-stone-700 border border-stone-200 hidden sm:inline-flex items-center gap-1">
-                    <HardDrive className="w-2.5 h-2.5 text-teal-700" aria-hidden="true" /> Saved Locally
-                  </span>
-                )}
+                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-stone-100 text-stone-700 border border-stone-200 hidden sm:inline-flex items-center gap-1">
+                  <HardDrive className="w-2.5 h-2.5 text-teal-700" aria-hidden="true" /> Auto-saved offline
+                </span>
               </div>
               <p className="text-[11px] text-stone-500 truncate max-w-[200px] sm:max-w-md">{post.authorTitle}</p>
             </div>
@@ -151,25 +157,37 @@ export const InputStudio: React.FC<InputStudioProps> = ({
         
         {/* COLUMN 1: AI POLISHED VERSION */}
         <div className="flex flex-col bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm relative group focus-within:border-teal-600 transition">
-          <div className="flex items-center justify-between pb-3 border-b border-stone-100">
-            <div className="flex items-center gap-2.5">
-              <span className="p-1.5 rounded-xl bg-teal-50 text-teal-700 border border-teal-200">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-stone-100">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="p-1.5 rounded-xl bg-teal-50 text-teal-700 border border-teal-200 shrink-0">
                 <Sparkles className="w-4 h-4" aria-hidden="true" />
               </span>
-              <div>
-                <h2 className="text-xs font-bold text-teal-900 uppercase tracking-wider">
+              <div className="min-w-0">
+                <h2 className="text-xs font-bold text-teal-900 uppercase tracking-wider truncate">
                   Left Pane: AI Polished Post
                 </h2>
-                <p className="text-[11px] text-stone-500">What audience sees first (LinkedIn / X format)</p>
+                <p className="text-[11px] text-stone-500 truncate">What audience sees first (LinkedIn / X format)</p>
               </div>
             </div>
-            <div className="text-right">
-              <span className={`text-[11px] font-mono ${polishedCharCount > 3000 ? 'text-red-600 font-bold' : 'text-stone-600'}`}>
-                {polishedCharCount} chars
-              </span>
-              <p className="text-[10px] text-stone-500">
-                {polishedCharCount <= 280 ? 'Fits X Tweet' : 'Multi-tweet / LinkedIn'}
-              </p>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="text-right">
+                <span className={`text-[11px] font-mono ${polishedCharCount > 3000 ? 'text-red-600 font-bold' : 'text-stone-600'}`}>
+                  {polishedCharCount.toLocaleString()} / 3,000
+                </span>
+                <p className="text-[10px] text-stone-500">
+                  {polishedCharCount <= 280 ? `X: ${polishedCharCount}/280 · Fits Tweet` : 'LinkedIn / Thread'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExpandedPane('polished')}
+                title="Expand AI Polished Post in full-screen rich Markdown editor"
+                aria-label="Expand AI Polished Post to full-screen editor"
+                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#F4F1EA] hover:bg-teal-50 border border-stone-200 hover:border-teal-300 text-stone-700 hover:text-teal-800 text-[11px] font-semibold inline-flex items-center gap-1 transition"
+              >
+                <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Expand</span>
+              </button>
             </div>
           </div>
 
@@ -185,25 +203,37 @@ export const InputStudio: React.FC<InputStudioProps> = ({
 
         {/* COLUMN 2: ORIGINAL HUMAN THINKING */}
         <div className="flex flex-col bg-[#FBF7EC] border border-amber-200/80 rounded-2xl p-4 sm:p-5 shadow-sm relative group focus-within:border-amber-500 transition">
-          <div className="flex items-center justify-between pb-3 border-b border-amber-200/70">
-            <div className="flex items-center gap-2.5">
-              <span className="p-1.5 rounded-xl bg-amber-100/90 text-amber-800 border border-amber-200">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-amber-200/70">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="p-1.5 rounded-xl bg-amber-100/90 text-amber-800 border border-amber-200 shrink-0">
                 <Brain className="w-4 h-4" aria-hidden="true" />
               </span>
-              <div>
-                <h2 className="text-xs font-bold text-amber-950 uppercase tracking-wider">
+              <div className="min-w-0">
+                <h2 className="text-xs font-bold text-amber-950 uppercase tracking-wider truncate">
                   Right Pane: Original Human Thinking
                 </h2>
-                <p className="text-[11px] text-amber-900/75">Raw notes, mind maps, drafts, voice transcripts &amp; resources</p>
+                <p className="text-[11px] text-amber-900/75 truncate">Raw notes, mind maps, drafts, voice transcripts &amp; resources</p>
               </div>
             </div>
-            <div className="text-right">
-              <span className="text-[11px] font-mono font-semibold text-amber-800">
-                {rawCharCount} chars
-              </span>
-              <p className="text-[10px] text-amber-800/70">
-                Unedited draft
-              </p>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="text-right">
+                <span className="text-[11px] font-mono font-semibold text-amber-800">
+                  {rawCharCount} chars
+                </span>
+                <p className="text-[10px] text-amber-800/70">
+                  Unedited draft
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExpandedPane('raw')}
+                title="Expand Original Human Thinking in full-screen rich Markdown editor"
+                aria-label="Expand Original Human Thinking to full-screen editor"
+                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-amber-100/70 hover:bg-amber-200/70 border border-amber-200 hover:border-amber-300 text-amber-950 text-[11px] font-semibold inline-flex items-center gap-1 transition"
+              >
+                <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Expand</span>
+              </button>
             </div>
           </div>
 
@@ -244,6 +274,26 @@ export const InputStudio: React.FC<InputStudioProps> = ({
         </div>
 
       </div>
+
+      {/* Lazy-Loaded Full-Screen Rich Markdown Editor */}
+      {expandedPane && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 bg-[#FCFBF8] flex flex-col items-center justify-center gap-3 text-stone-600 text-sm">
+              <Loader2 className="w-6 h-6 animate-spin text-teal-700" aria-hidden="true" />
+              <span>Opening full-screen rich Markdown editor...</span>
+            </div>
+          }
+        >
+          <FullScreenMarkdownEditor
+            pane={expandedPane}
+            post={post}
+            onChange={onChange}
+            onSwitchPane={setExpandedPane}
+            onClose={() => setExpandedPane(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

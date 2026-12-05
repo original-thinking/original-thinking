@@ -14,6 +14,7 @@ import {
   PostData, DeviceMode, AuthStatus, ArtifactRecord, SocialPublishRecord
 } from './types';
 import { loadAuthorProfile, saveAuthorProfile } from './utils/profileStorage';
+import { loadWorkingDraft, saveWorkingDraft } from './utils/draftStorage';
 import { GitHubUser, validateGitHubToken, loadLatestSavedPost } from './services/githubStorage';
 import { Eye, Edit3, Plus, Save, Globe, Share, Send, AlertTriangle, Loader2 } from 'lucide-react';
 
@@ -104,14 +105,31 @@ export const App: React.FC = () => {
   const [activePage, setActivePage] = useState<'landing' | 'studio'>(() =>
     getInitialPageFromUrl()
   );
-  const [currentPost, setCurrentPost] = useState<PostData>(() => createBlankPost());
-  const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
-    getPostEditorSnapshot(createBlankPost())
+  const initialWorkingDraft = useRef(loadWorkingDraft());
+  const initialPostRef = useRef<PostData>(
+    initialWorkingDraft.current?.post
+      ? applySavedProfileToPost(initialWorkingDraft.current.post)
+      : createBlankPost()
   );
-  const canAutoLoadSavedPostRef = useRef<boolean>(true);
+  const hasRestoredLocalPost = Boolean(
+    initialWorkingDraft.current &&
+      (initialWorkingDraft.current.post.title.trim() ||
+        initialWorkingDraft.current.post.polishedContent.trim() ||
+        initialWorkingDraft.current.post.rawContent.trim() ||
+        initialWorkingDraft.current.post.savedAt ||
+        initialWorkingDraft.current.post.publishedRepo)
+  );
+
+  const [currentPost, setCurrentPost] = useState<PostData>(() => initialPostRef.current);
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
+    initialWorkingDraft.current?.savedSnapshot || getPostEditorSnapshot(initialPostRef.current)
+  );
+  const canAutoLoadSavedPostRef = useRef<boolean>(!hasRestoredLocalPost);
   const [isLoadingDefaultPost, setIsLoadingDefaultPost] = useState<boolean>(false);
   // Default landing page: Dual-Pane Input Studio
-  const [activeTab, setActiveTab] = useState<'editor' | 'simulator'>('editor');
+  const [activeTab, setActiveTab] = useState<'editor' | 'simulator'>(
+    () => initialWorkingDraft.current?.activeTab || 'editor'
+  );
   const [deviceMode, setDeviceMode] = useState<DeviceMode>('desktop');
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isPublishOpen, setIsPublishOpen] = useState(false);
@@ -230,6 +248,30 @@ export const App: React.FC = () => {
       setIsLoadingDefaultPost(false);
     }
   }, []);
+
+  // Continuously persist active post, saved snapshot, and active tab to localStorage
+  useEffect(() => {
+    saveWorkingDraft({
+      post: currentPost,
+      savedSnapshot,
+      activeTab,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [currentPost, savedSnapshot, activeTab]);
+
+  // Extra safeguard on tab hide / page unload
+  useEffect(() => {
+    const persistNow = () => {
+      saveWorkingDraft({
+        post: currentPost,
+        savedSnapshot,
+        activeTab,
+        updatedAt: new Date().toISOString(),
+      });
+    };
+    window.addEventListener('beforeunload', persistNow);
+    return () => window.removeEventListener('beforeunload', persistNow);
+  }, [currentPost, savedSnapshot, activeTab]);
 
   // Auto-restore GitHub session on mount if PAT is stored in localStorage
   useEffect(() => {
