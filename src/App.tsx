@@ -542,16 +542,16 @@ export const App: React.FC = () => {
           </div>
 
           {/* 5 Ordered Actions: 1. New, 2. Save, 3. Make Public, 4. Manual Post, 5. 1-Click Post */}
-          <div className="flex items-center justify-end gap-2 text-xs flex-wrap">
+          <div className="flex items-center justify-between sm:justify-end gap-1 min-[390px]:gap-1.5 sm:gap-2 w-full sm:w-auto flex-nowrap text-xs">
             {/* 1. New */}
-            <div className="relative group">
+            <div className="relative group shrink-0">
               <button
                 type="button"
                 onClick={handleClickNewDraft}
-                className="min-h-[38px] px-3.5 rounded-xl bg-white border border-stone-200 text-xs font-semibold text-stone-800 hover:bg-[#F4F1EA] hover:border-stone-300 inline-flex items-center gap-1.5 transition whitespace-nowrap shadow-sm"
+                className="min-h-[34px] sm:min-h-[38px] px-2 min-[390px]:px-2.5 sm:px-3.5 rounded-lg sm:rounded-xl bg-white border border-stone-200 text-[9.5px] min-[390px]:text-[10.5px] sm:text-xs font-semibold text-stone-800 hover:bg-[#F4F1EA] hover:border-stone-300 inline-flex items-center justify-center gap-1 sm:gap-1.5 transition whitespace-nowrap shadow-sm"
                 title="Create a new blank post"
               >
-                <Plus className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
+                <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
                 <span>New</span>
               </button>
               <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
@@ -560,7 +560,7 @@ export const App: React.FC = () => {
             </div>
 
             {/* 2. Save (Save icon, greyed out when no changes) */}
-            <div className="relative group">
+            <div className="relative group shrink-0">
               <button
                 type="button"
                 disabled={!hasUnsavedChanges}
@@ -571,13 +571,13 @@ export const App: React.FC = () => {
                     ? 'Save or update draft in your Private GitHub Repo'
                     : 'No unsaved changes in editor'
                 }
-                className={`min-h-[38px] min-w-[38px] px-2.5 rounded-xl border inline-flex items-center justify-center transition ${
+                className={`min-h-[34px] min-w-[34px] sm:min-h-[38px] sm:min-w-[38px] px-2 sm:px-2.5 rounded-lg sm:rounded-xl border inline-flex items-center justify-center transition ${
                   hasUnsavedChanges
                     ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100 shadow-sm'
                     : 'bg-[#F4F1EA] border-stone-200 text-stone-400 cursor-not-allowed'
                 }`}
               >
-                <Save className="w-4 h-4" aria-hidden="true" />
+                <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
               </button>
               <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
                 {hasUnsavedChanges
@@ -587,7 +587,7 @@ export const App: React.FC = () => {
             </div>
 
             {/* 3. Make Public (unclickable if already made public) */}
-            <div className="relative group">
+            <div className="relative group flex-1 sm:flex-initial min-w-0">
               <button
                 type="button"
                 disabled={isAlreadyPublic}
@@ -597,14 +597,14 @@ export const App: React.FC = () => {
                     ? `Already made public (${currentPost.publishedRepo || 'Public Repo'})`
                     : 'Publish to Public GitHub Repo & create a zero-login shareable link'
                 }
-                className={`min-h-[38px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition whitespace-nowrap ${
+                className={`w-full sm:w-auto min-h-[34px] sm:min-h-[38px] px-1.5 min-[390px]:px-2.5 sm:px-3.5 rounded-lg sm:rounded-xl border text-[9.5px] min-[390px]:text-[10.5px] sm:text-xs tracking-tight sm:tracking-normal font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition whitespace-nowrap ${
                   isAlreadyPublic
                     ? 'bg-[#F4F1EA] border-stone-200 text-stone-400 cursor-not-allowed'
                     : 'bg-teal-50 border-teal-300 text-teal-900 hover:bg-teal-100/80 shadow-sm'
                 }`}
               >
-                <Globe className={`w-3.5 h-3.5 ${isAlreadyPublic ? 'text-stone-400' : 'text-teal-700'}`} aria-hidden="true" />
-                <span>{isAlreadyPublic ? 'Made Public' : 'Make Public'}</span>
+                <Globe className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${isAlreadyPublic ? 'text-stone-400' : 'text-teal-700'}`} aria-hidden="true" />
+                <span className="truncate">{isAlreadyPublic ? 'Made Public' : 'Make Public'}</span>
               </button>
               <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
                 {isAlreadyPublic
@@ -614,16 +614,16 @@ export const App: React.FC = () => {
             </div>
 
             {/* 4. Manual Post (Export & copy hub, equally prominent with 1-Click Post) */}
-            <div className="relative group">
+            <div className="relative group flex-1 sm:flex-initial min-w-0">
               <button
                 type="button"
                 onClick={() => setIsExportOpen(true)}
                 aria-label="Manual Post: Export carousels, copy text, or get embed link"
                 title="Manual Post: Export PDF/PNG carousels, copy formatted LinkedIn/X text, or copy embed code"
-                className="min-h-[38px] px-4 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition whitespace-nowrap"
+                className="w-full sm:w-auto min-h-[34px] sm:min-h-[38px] px-1.5 min-[390px]:px-2.5 sm:px-4 rounded-lg sm:rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-[9.5px] min-[390px]:text-[10.5px] sm:text-xs tracking-tight sm:tracking-normal inline-flex items-center justify-center gap-1 sm:gap-1.5 shadow-sm transition whitespace-nowrap"
               >
-                <Share className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Manual Post</span>
+                <Share className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">Manual Post</span>
               </button>
               <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
                 Manual Post: Download carousels, copy social copy, or grab embed snippets
@@ -631,15 +631,15 @@ export const App: React.FC = () => {
             </div>
 
             {/* 5. 1-Click Post */}
-            <div className="relative group">
+            <div className="relative group flex-1 sm:flex-initial min-w-0">
               <button
                 type="button"
                 onClick={() => setIsPublishOpen(true)}
                 title="1-Click Post: Publish directly to connected LinkedIn & X accounts"
-                className="min-h-[38px] px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm shadow-teal-900/15 transition whitespace-nowrap"
+                className="w-full sm:w-auto min-h-[34px] sm:min-h-[38px] px-1.5 min-[390px]:px-2.5 sm:px-4 rounded-lg sm:rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-[9.5px] min-[390px]:text-[10.5px] sm:text-xs tracking-tight sm:tracking-normal inline-flex items-center justify-center gap-1 sm:gap-1.5 shadow-sm shadow-teal-900/15 transition whitespace-nowrap"
               >
-                <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>1-Click Post</span>
+                <Send className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">1-Click Post</span>
               </button>
               <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
                 1-Click Post: Publish directly to LinkedIn &amp; X
