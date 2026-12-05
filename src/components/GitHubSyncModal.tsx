@@ -18,6 +18,7 @@ interface GitHubSyncModalProps {
   githubUser: GitHubUser | null;
   onUserConnected: (user: GitHubUser) => void;
   onUserDisconnected: () => void;
+  onReposConfigured?: (user: GitHubUser) => void;
   onContinueToStudio?: () => void;
 }
 
@@ -27,6 +28,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
   githubUser,
   onUserConnected,
   onUserDisconnected,
+  onReposConfigured,
   onContinueToStudio,
 }) => {
   const [token, setToken] = useState<string>(() => localStorage.getItem('ot_gh_token') || '');
@@ -133,6 +135,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
 
       const r = await listUserRepos(tok.trim());
       await resolveInitialRepos(tok.trim(), r, u.login);
+      onReposConfigured?.(u);
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to authenticate with GitHub');
       onUserDisconnected();
@@ -159,6 +162,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
     setStoredDraftsRepo(fullName);
     setErrorMessage('');
     setSuccessMessage(`Private Drafts repo set to ${fullName}`);
+    if (githubUser) onReposConfigured?.(githubUser);
   };
 
   const handleSelectPublicRepo = (fullName: string) => {
@@ -166,6 +170,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
     setStoredPublicRepo(fullName);
     setErrorMessage('');
     setSuccessMessage(fullName ? `Public Published repo set to ${fullName}` : 'Cleared Public Published repo');
+    if (githubUser) onReposConfigured?.(githubUser);
   };
 
   const handleAddCustomRepo = async () => {

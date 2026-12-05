@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Navbar } from './components/Navbar';
 import { InputStudio } from './components/InputStudio';
 import { InteractiveSimulator } from './components/InteractiveSimulator';
@@ -10,13 +10,12 @@ import { PublishPublicModal } from './components/PublishPublicModal';
 import { SavedPostsView } from './components/SavedPostsView';
 import { PublicPostReader } from './components/PublicPostReader';
 import { LandingPage } from './components/LandingPage';
-import { samplePresets } from './data/samplePresets';
 import {
   PostData, DeviceMode, AuthStatus, ArtifactRecord, SocialPublishRecord
 } from './types';
 import { loadAuthorProfile, saveAuthorProfile } from './utils/profileStorage';
-import { GitHubUser, validateGitHubToken } from './services/githubStorage';
-import { Eye, Edit3, Plus, Save, Globe, Share, Send, AlertTriangle } from 'lucide-react';
+import { GitHubUser, validateGitHubToken, loadLatestSavedPost } from './services/githubStorage';
+import { Eye, Edit3, Plus, Save, Globe, Share, Send, AlertTriangle, Loader2 } from 'lucide-react';
 
 function getPostEditorSnapshot(post: PostData): string {
   return JSON.stringify({
@@ -40,6 +39,27 @@ function applySavedProfileToPost(post: PostData): PostData {
     authorTitle: saved.authorTitle || post.authorTitle,
     authorAvatar: saved.authorAvatar || post.authorAvatar,
   };
+}
+
+function createBlankPost(): PostData {
+  return applySavedProfileToPost({
+    id: `draft-${Date.now()}`,
+    title: '',
+    polishedContent: '',
+    rawContent: '',
+    authorName: 'Your Name',
+    authorHandle: '@yourhandle',
+    authorTitle: 'Writer & Creator',
+    authorAvatar: '',
+    rawNoteDate: 'Just now',
+    rawNoteContext: '',
+    createdAt: new Date().toISOString(),
+    publishedRepo: undefined,
+    publicShareUrl: undefined,
+    artifactsGenerated: [],
+    socialPosts: [],
+    tags: ['#OriginalThinking', '#Authenticity'],
+  });
 }
 
 interface PublicViewParams {
@@ -84,20 +104,12 @@ export const App: React.FC = () => {
   const [activePage, setActivePage] = useState<'landing' | 'studio'>(() =>
     getInitialPageFromUrl()
   );
-  const [currentPost, setCurrentPost] = useState<PostData>(() =>
-    applySavedProfileToPost({
-      ...samplePresets[0],
-      createdAt: new Date().toISOString(),
-    })
-  );
+  const [currentPost, setCurrentPost] = useState<PostData>(() => createBlankPost());
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
-    getPostEditorSnapshot(
-      applySavedProfileToPost({
-        ...samplePresets[0],
-        createdAt: new Date().toISOString(),
-      })
-    )
+    getPostEditorSnapshot(createBlankPost())
   );
+  const canAutoLoadSavedPostRef = useRef<boolean>(true);
+  const [isLoadingDefaultPost, setIsLoadingDefaultPost] = useState<boolean>(false);
   // Default landing page: Dual-Pane Input Studio
   const [activeTab, setActiveTab] = useState<'editor' | 'simulator'>('editor');
   const [deviceMode, setDeviceMode] = useState<DeviceMode>('desktop');
@@ -204,6 +216,21 @@ export const App: React.FC = () => {
     }
   }, [activePage, publicViewParams]);
 
+  const tryLoadDefaultSavedPost = useCallback(async (token: string, userLogin: string) => {
+    if (!canAutoLoadSavedPostRef.current) return;
+    setIsLoadingDefaultPost(true);
+    try {
+      const latest = await loadLatestSavedPost(token, userLogin);
+      if (latest && canAutoLoadSavedPostRef.current) {
+        canAutoLoadSavedPostRef.current = false;
+        setCurrentPost(latest);
+        setSavedSnapshot(getPostEditorSnapshot(latest));
+      }
+    } finally {
+      setIsLoadingDefaultPost(false);
+    }
+  }, []);
+
   // Auto-restore GitHub session on mount if PAT is stored in localStorage
   useEffect(() => {
     const storedToken = localStorage.getItem('ot_gh_token');
@@ -211,12 +238,13 @@ export const App: React.FC = () => {
       validateGitHubToken(storedToken)
         .then((user) => {
           handleGitHubConnected(user);
+          tryLoadDefaultSavedPost(storedToken, user.login);
         })
         .catch(() => {
           // Token expired or invalid; user can re-enter in GitHub Sync modal
         });
     }
-  }, [handleGitHubConnected]);
+  }, [handleGitHubConnected, tryLoadDefaultSavedPost]);
 
   // Fetch live auth status on mount (for self-hosted mode; silently falls back on static GH Pages)
   useEffect(() => {
@@ -233,6 +261,15 @@ export const App: React.FC = () => {
   }, []);
 
   const handlePostChange = (updated: Partial<PostData>) => {
+    if (
+      updated.title !== undefined ||
+      updated.polishedContent !== undefined ||
+      updated.rawContent !== undefined ||
+      updated.rawNoteContext !== undefined
+    ) {
+      canAutoLoadSavedPostRef.current = false;
+    }
+
     setCurrentPost((prev) => {
       const next = { ...prev, ...updated };
 
@@ -282,6 +319,7 @@ export const App: React.FC = () => {
   };
 
   const handleSelectPreset = (preset: PostData) => {
+    canAutoLoadSavedPostRef.current = false;
     const nextPost = applySavedProfileToPost({
       ...preset,
       publishedRepo: undefined,
@@ -346,23 +384,13 @@ export const App: React.FC = () => {
   const isAlreadyPublic = Boolean(currentPost.publicShareUrl || currentPost.publishedRepo);
 
   const executeNewDraft = () => {
+    canAutoLoadSavedPostRef.current = false;
     const blankPost = applySavedProfileToPost({
-      id: `draft-${Date.now()}`,
-      title: '',
-      polishedContent: '',
-      rawContent: '',
+      ...createBlankPost(),
       authorName: currentPost.authorName,
       authorHandle: currentPost.authorHandle,
       authorTitle: currentPost.authorTitle,
       authorAvatar: currentPost.authorAvatar,
-      rawNoteDate: 'Just now',
-      rawNoteContext: '',
-      createdAt: new Date().toISOString(),
-      publishedRepo: undefined,
-      publicShareUrl: undefined,
-      artifactsGenerated: [],
-      socialPosts: [],
-      tags: ['#OriginalThinking', '#Authenticity'],
     });
     setCurrentPost(blankPost);
     setSavedSnapshot(getPostEditorSnapshot(blankPost));
@@ -383,6 +411,7 @@ export const App: React.FC = () => {
     setPublicViewParams(null);
     setActivePage('studio');
     if (loadedPost) {
+      canAutoLoadSavedPostRef.current = false;
       setCurrentPost(loadedPost);
       setSavedSnapshot(getPostEditorSnapshot(loadedPost));
       setActiveTab('editor');
@@ -566,6 +595,13 @@ export const App: React.FC = () => {
         </div>
 
         {/* Dynamic View Tab Rendering */}
+        {isLoadingDefaultPost && (
+          <div className="px-4 py-2.5 rounded-xl bg-teal-50 border border-teal-200 text-xs font-medium text-teal-900 inline-flex items-center gap-2">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-700" aria-hidden="true" />
+            <span>Loading your latest saved post from GitHub...</span>
+          </div>
+        )}
+
         {activeTab === 'editor' && (
           <InputStudio
             post={currentPost}
@@ -640,6 +676,7 @@ export const App: React.FC = () => {
           onClose={() => setIsSavedPostsOpen(false)}
           githubUser={githubUser}
           onOpenInStudio={(post) => {
+            canAutoLoadSavedPostRef.current = false;
             setCurrentPost(post);
             setSavedSnapshot(getPostEditorSnapshot(post));
             setActiveTab('editor');
@@ -700,6 +737,12 @@ export const App: React.FC = () => {
         githubUser={githubUser}
         onUserConnected={handleGitHubConnected}
         onUserDisconnected={handleGitHubDisconnected}
+        onReposConfigured={(user) => {
+          const tok = localStorage.getItem('ot_gh_token');
+          if (tok) {
+            tryLoadDefaultSavedPost(tok, user.login);
+          }
+        }}
         onContinueToStudio={
           activePage === 'landing'
             ? () => {

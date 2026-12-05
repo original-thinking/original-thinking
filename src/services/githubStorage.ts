@@ -887,3 +887,91 @@ export async function publishDraftToPublicRepo(params: {
     removedFromPrivate,
   };
 }
+
+/**
+ * Loads the most recently saved post from the user's configured Drafts repo
+ * (falling back to Public repo if Drafts has no posts). Returns null if no saved posts exist.
+ */
+export async function loadLatestSavedPost(
+  token: string,
+  userLogin: string
+): Promise<PostData | null> {
+  const candidates: Array<{ fullName: string; isPublicRepo: boolean }> = [];
+  const draftsRepo = getStoredDraftsRepo();
+  const publicRepo = getStoredPublicRepo();
+
+  if (draftsRepo) {
+    candidates.push({ fullName: draftsRepo, isPublicRepo: false });
+  }
+  if (publicRepo && publicRepo !== draftsRepo) {
+    candidates.push({ fullName: publicRepo, isPublicRepo: true });
+  }
+
+  for (const candidate of candidates) {
+    const target = parseOwnerAndRepo(candidate.fullName, userLogin);
+    if (!target) continue;
+
+    try {
+      const repoInfo = await getRepoInfo(token, target.owner, target.repo);
+      const { branch, isEmpty } = await getRepoBranchStatus(
+        token,
+        target.owner,
+        target.repo,
+        repoInfo.default_branch
+      );
+      if (isEmpty) continue;
+
+      const files = await listPostsFromGitHubRepo(token, target.owner, target.repo, branch);
+      if (files.length === 0) continue;
+
+      const batch = [...files].reverse().slice(0, 10);
+      const settled = await Promise.allSettled(
+        batch.map(async (file) => ({
+          file,
+          post: await loadPostFromGitHubRepoWithBranch(
+            token,
+            target.owner,
+            target.repo,
+            file.path,
+            branch
+          ),
+        }))
+      );
+
+      const loaded = settled
+        .filter(
+          (res): res is PromiseFulfilledResult<{ file: GitHubSavedFile; post: PostData }> =>
+            res.status === 'fulfilled'
+        )
+        .map((res) => res.value);
+
+      if (loaded.length === 0) continue;
+
+      loaded.sort((a, b) => {
+        const ta = new Date(a.post.savedAt || a.post.createdAt || 0).getTime();
+        const tb = new Date(b.post.savedAt || b.post.createdAt || 0).getTime();
+        return tb - ta;
+      });
+
+      const newest = loaded[0];
+      const isPublic = !repoInfo.private || candidate.isPublicRepo;
+      const derivedShareUrl =
+        newest.post.publicShareUrl ||
+        (isPublic
+          ? buildShareablePostUrl(target.owner, target.repo, newest.file.id, branch)
+          : undefined);
+
+      return {
+        ...newest.post,
+        publishedRepo:
+          newest.post.publishedRepo || (isPublic ? `${target.owner}/${target.repo}` : undefined),
+        publicShareUrl: derivedShareUrl,
+      };
+    } catch {
+      // Try next configured repository if this one fails or is inaccessible
+      continue;
+    }
+  }
+
+  return null;
+}
