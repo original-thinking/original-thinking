@@ -3,9 +3,57 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply bg-slate-950 text-slate-100 font-sans;
+  html {
+    scroll-behavior: smooth;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    @apply font-sans;
+    line-height: 1.5;
+  }
+
+  :where(a:any-link, button, input, select, textarea):focus-visible {
+    outline: 2px solid #0f766e;
+    outline-offset: 2px;
+  }
+}
+
+/* Warm editorial paper hero canvas with subtle dot grid */
+.hero-gradient {
+  background-color: #fcfbf8;
+  background-image:
+    radial-gradient(ellipse 75% 48% at 50% -8%, rgba(15, 118, 110, 0.10), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 88% 18%, rgba(217, 119, 6, 0.11), transparent 65%),
+    radial-gradient(rgba(120, 113, 108, 0.14) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+/* Accessible visually-hidden utility (keeps focusable skip links visible on focus) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Targeted typography wrapping utilities */
+.heading-balance {
+  text-wrap: balance;
+}
+
+.prose-pretty {
+  text-wrap: pretty;
 }
 
 /* Notebook paper pattern for raw thinking view */
@@ -15,6 +63,20 @@
     linear-gradient(90deg, transparent 79px, #fca5a5 79px, #fca5a5 81px, transparent 81px),
     linear-gradient(#e2e8f0 1px, transparent 1px);
   background-size: 100% 28px;
+}
+
+.paper-notebook {
+  background-color: #fffdf7;
+  background-image: linear-gradient(#e7e2d8 1px, transparent 1px);
+  background-size: 100% 28px;
+}
+
+@media (min-width: 640px) {
+  .paper-notebook {
+    background-image:
+      linear-gradient(90deg, transparent 67px, #fca5a5 67px, #fca5a5 69px, transparent 69px),
+      linear-gradient(#e7e2d8 1px, transparent 1px);
+  }
 }
 
 .paper-pattern-dark {

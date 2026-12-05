@@ -9,6 +9,7 @@ import { SavePostModal } from './components/SavePostModal';
 import { PublishPublicModal } from './components/PublishPublicModal';
 import { SavedPostsView } from './components/SavedPostsView';
 import { PublicPostReader } from './components/PublicPostReader';
+import { LandingPage } from './components/LandingPage';
 import { samplePresets } from './data/samplePresets';
 import {
   PostData, DeviceMode, AuthStatus, ArtifactRecord, SocialPublishRecord
@@ -64,9 +65,24 @@ function getPublicViewParamsFromUrl(): PublicViewParams | null {
   }
 }
 
+function getInitialPageFromUrl(): 'landing' | 'studio' {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('view') === 'studio' || window.location.hash === '#studio') {
+      return 'studio';
+    }
+  } catch {
+    // Fall back to landing page
+  }
+  return 'landing';
+}
+
 export const App: React.FC = () => {
   const [publicViewParams, setPublicViewParams] = useState<PublicViewParams | null>(() =>
     getPublicViewParamsFromUrl()
+  );
+  const [activePage, setActivePage] = useState<'landing' | 'studio'>(() =>
+    getInitialPageFromUrl()
   );
   const [currentPost, setCurrentPost] = useState<PostData>(() =>
     applySavedProfileToPost({
@@ -151,6 +167,42 @@ export const App: React.FC = () => {
     setGithubUser(null);
     setIsSavedPostsOpen(false);
   }, []);
+
+  const enterStudio = useCallback(() => {
+    const nextUrl = `${window.location.pathname}?view=studio`;
+    if (window.location.search !== '?view=studio') {
+      window.history.pushState({ page: 'studio' }, '', nextUrl);
+    }
+    setActivePage('studio');
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const enterLanding = useCallback(() => {
+    if (window.location.search || window.location.hash) {
+      window.history.pushState({ page: 'landing' }, '', window.location.pathname);
+    }
+    setActivePage('landing');
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setPublicViewParams(getPublicViewParamsFromUrl());
+      setActivePage(getInitialPageFromUrl());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (publicViewParams) {
+      document.title = 'Original Thinking | Public Post';
+    } else if (activePage === 'studio') {
+      document.title = 'Studio | Original Thinking';
+    } else {
+      document.title = 'Original Thinking | Keep the AI Polish. Show Your Human Thinking.';
+    }
+  }, [activePage, publicViewParams]);
 
   // Auto-restore GitHub session on mount if PAT is stored in localStorage
   useEffect(() => {
@@ -327,8 +379,9 @@ export const App: React.FC = () => {
   };
 
   const handleExitPublicReader = (loadedPost?: PostData) => {
-    window.history.replaceState({}, '', window.location.pathname);
+    window.history.replaceState({}, '', `${window.location.pathname}?view=studio`);
     setPublicViewParams(null);
+    setActivePage('studio');
     if (loadedPost) {
       setCurrentPost(loadedPost);
       setSavedSnapshot(getPostEditorSnapshot(loadedPost));
@@ -349,16 +402,25 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
-      
-      {/* Top Navigation */}
-      <Navbar
-        currentPost={currentPost}
-        onSelectPreset={handleSelectPreset}
-        onOpenGitHubSync={() => setIsGitHubSyncOpen(true)}
-        onOpenSavedPosts={() => setIsSavedPostsOpen(true)}
-        githubUser={githubUser}
-      />
+    <>
+      {activePage === 'landing' ? (
+        <LandingPage
+          githubUser={githubUser}
+          onLoginWithGitHub={() => setIsGitHubSyncOpen(true)}
+          onEnterStudio={enterStudio}
+        />
+      ) : (
+        <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+          
+          {/* Top Navigation */}
+          <Navbar
+            currentPost={currentPost}
+            onSelectPreset={handleSelectPreset}
+            onOpenGitHubSync={() => setIsGitHubSyncOpen(true)}
+            onOpenSavedPosts={() => setIsSavedPostsOpen(true)}
+            onBackToLanding={enterLanding}
+            githubUser={githubUser}
+          />
 
       {/* Main Workspace */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5 sm:space-y-6">
@@ -549,15 +611,6 @@ export const App: React.FC = () => {
         onUpdatePost={handlePostChange}
       />
 
-      {/* GitHub Account & Target Repo Modal */}
-      <GitHubSyncModal
-        isOpen={isGitHubSyncOpen}
-        onClose={() => setIsGitHubSyncOpen(false)}
-        githubUser={githubUser}
-        onUserConnected={handleGitHubConnected}
-        onUserDisconnected={handleGitHubDisconnected}
-      />
-
       {/* Save Private Draft Modal */}
       <SavePostModal
         isOpen={isSaveOpen}
@@ -630,6 +683,25 @@ export const App: React.FC = () => {
         </div>
       )}
 
-    </div>
+        </div>
+      )}
+
+      {/* GitHub Account & Target Repo Modal (available from both Landing & Studio) */}
+      <GitHubSyncModal
+        isOpen={isGitHubSyncOpen}
+        onClose={() => setIsGitHubSyncOpen(false)}
+        githubUser={githubUser}
+        onUserConnected={handleGitHubConnected}
+        onUserDisconnected={handleGitHubDisconnected}
+        onContinueToStudio={
+          activePage === 'landing'
+            ? () => {
+                setIsGitHubSyncOpen(false);
+                enterStudio();
+              }
+            : undefined
+        }
+      />
+    </>
   );
 };

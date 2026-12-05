@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Brain, BookOpen, ChevronDown, FolderGit2, Menu, X, Check, Sparkles
+  Brain, BookOpen, ChevronDown, FolderGit2, Menu, X, Check, Sparkles, Home
 } from 'lucide-react';
 import { GithubIcon } from './icons/GithubIcon';
 import { samplePresets } from '../data/samplePresets';
@@ -12,6 +12,7 @@ interface NavbarProps {
   onSelectPreset: (post: PostData) => void;
   onOpenGitHubSync: () => void;
   onOpenSavedPosts: () => void;
+  onBackToLanding?: () => void;
   githubUser: GitHubUser | null;
 }
 
@@ -20,6 +21,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectPreset,
   onOpenGitHubSync,
   onOpenSavedPosts,
+  onBackToLanding,
   githubUser,
 }) => {
   const [examplesOpen, setExamplesOpen] = useState(false);
@@ -63,21 +65,44 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center gap-4">
         
         {/* LEFT: Brand */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-amber-500 p-0.5 shadow-lg shadow-indigo-500/20">
-            <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
-              <Brain className="w-4 h-4 text-amber-400" />
+        {onBackToLanding ? (
+          <button
+            type="button"
+            onClick={onBackToLanding}
+            title="Back to Original Thinking overview"
+            className="flex items-center gap-2.5 shrink-0 text-left rounded-xl hover:opacity-90 transition"
+          >
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-amber-500 p-0.5 shadow-lg shadow-indigo-500/20">
+              <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+                <Brain className="w-4 h-4 text-amber-400" />
+              </div>
+            </div>
+            <div className="leading-tight">
+              <h1 className="font-bold text-base sm:text-lg tracking-tight text-white flex items-center gap-1.5">
+                Original<span className="text-amber-400">Thinking</span>
+              </h1>
+              <p className="text-[11px] text-slate-400 hidden xl:block">
+                AI Polish + Raw Human Authenticity
+              </p>
+            </div>
+          </button>
+        ) : (
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-amber-500 p-0.5 shadow-lg shadow-indigo-500/20">
+              <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+                <Brain className="w-4 h-4 text-amber-400" />
+              </div>
+            </div>
+            <div className="leading-tight">
+              <h1 className="font-bold text-base sm:text-lg tracking-tight text-white flex items-center gap-1.5">
+                Original<span className="text-amber-400">Thinking</span>
+              </h1>
+              <p className="text-[11px] text-slate-400 hidden xl:block">
+                AI Polish + Raw Human Authenticity
+              </p>
             </div>
           </div>
-          <div className="leading-tight">
-            <h1 className="font-bold text-base sm:text-lg tracking-tight text-white flex items-center gap-1.5">
-              Original<span className="text-amber-400">Thinking</span>
-            </h1>
-            <p className="text-[11px] text-slate-400 hidden xl:block">
-              AI Polish + Raw Human Authenticity
-            </p>
-          </div>
-        </div>
+        )}
 
         {/* Divider */}
         <div className="hidden lg:block h-6 w-px bg-slate-800 mx-1 shrink-0" />
@@ -146,6 +171,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <FolderGit2 className="w-3.5 h-3.5 text-amber-400" />
               <span>Saved Posts</span>
+            </button>
+          )}
+
+          {onBackToLanding && (
+            <button
+              type="button"
+              onClick={onBackToLanding}
+              className={`${menuButtonClass} bg-slate-900/90 border-slate-700/80 text-slate-300 hover:bg-slate-800 hover:text-white`}
+              title="Return to product landing page"
+            >
+              <Home className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Home</span>
             </button>
           )}
         </nav>
@@ -253,6 +290,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <FolderGit2 className="w-4 h-4 text-amber-400" />
               <span>Saved Posts</span>
+            </button>
+          )}
+
+          {onBackToLanding && (
+            <button
+              type="button"
+              onClick={() => {
+                onBackToLanding();
+                setMobileMenuOpen(false);
+              }}
+              className="w-full h-10 px-3.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-medium text-slate-200 hover:bg-slate-800 flex items-center gap-2 transition"
+            >
+              <Home className="w-4 h-4 text-indigo-400" />
+              <span>Back to Landing Page</span>
             </button>
           )}
         </div>

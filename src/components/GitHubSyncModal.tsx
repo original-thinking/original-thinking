@@ -18,6 +18,7 @@ interface GitHubSyncModalProps {
   githubUser: GitHubUser | null;
   onUserConnected: (user: GitHubUser) => void;
   onUserDisconnected: () => void;
+  onContinueToStudio?: () => void;
 }
 
 export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
@@ -26,6 +27,7 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
   githubUser,
   onUserConnected,
   onUserDisconnected,
+  onContinueToStudio,
 }) => {
   const [token, setToken] = useState<string>(() => localStorage.getItem('ot_gh_token') || '');
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
@@ -48,6 +50,17 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
       setPublicRepoFullName(getStoredPublicRepo());
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (isOpen && token && (!githubUser || repos.length === 0)) {
@@ -215,7 +228,12 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
   const selectedPublicRepoObj = repos.find((r) => r.full_name === publicRepoFullName);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-fadeIn"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="github-sync-modal-title"
+    >
       <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Header */}
@@ -225,14 +243,16 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
               <GithubIcon className="w-5 h-5 text-amber-400" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-bold text-sm sm:text-base text-white truncate">GitHub Account &amp; Repositories</h3>
+              <h3 id="github-sync-modal-title" className="font-bold text-sm sm:text-base text-white truncate">GitHub Account &amp; Repositories</h3>
               <p className="text-[11px] sm:text-xs text-slate-400 truncate">
                 Connect your account and choose Private Drafts &amp; Public Share repos
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close GitHub modal"
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0"
           >
             <X className="w-5 h-5" />
@@ -269,20 +289,32 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
 
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-slate-300">
+                  <label htmlFor="github-pat-input" className="text-xs font-semibold text-slate-300">
                     GitHub Personal Access Token
                   </label>
-                  <a
-                    href="https://github.com/settings/personal-access-tokens/new"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[11px] text-amber-400 hover:underline flex items-center gap-1"
-                  >
-                    <span>Generate Fine-Grained Token</span>
-                    <ArrowUpRight className="w-3 h-3" />
-                  </a>
+                  <div className="flex items-center gap-3">
+                    <a
+                      href="https://github.com/signup"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] text-slate-400 hover:text-white hover:underline flex items-center gap-1"
+                    >
+                      <span>Create GitHub account</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </a>
+                    <a
+                      href="https://github.com/settings/personal-access-tokens/new"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] text-amber-400 hover:underline flex items-center gap-1"
+                    >
+                      <span>Generate Fine-Grained Token</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
                 <input
+                  id="github-pat-input"
                   type="password"
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
@@ -457,14 +489,27 @@ export const GitHubSyncModal: React.FC<GitHubSyncModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between text-xs text-slate-400">
-          <span>Use &ldquo;Save&rdquo; to save drafts or publish public links</span>
-          <button
-            onClick={onClose}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition"
-          >
-            Done
-          </button>
+        <div className="px-4 sm:px-6 py-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between gap-2 text-xs text-slate-400">
+          <span className="truncate">Use &ldquo;Save&rdquo; to save drafts or publish public links</span>
+          <div className="flex items-center gap-2 shrink-0">
+            {githubUser && onContinueToStudio ? (
+              <button
+                type="button"
+                onClick={onContinueToStudio}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition"
+              >
+                Continue to Studio &rarr;
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition"
+              >
+                Done
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
