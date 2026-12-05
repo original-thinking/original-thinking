@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import {
-  Sparkles, Brain, AlertCircle, CheckCircle2, Clock, MapPin,
+  Sparkles, Brain, Clock, MapPin,
   ChevronDown, ChevronUp, FileText, HardDrive
 } from 'lucide-react';
 import { PostData } from '../types';
 import { getDefaultPostSlug } from '../services/githubStorage';
-import { detectAiTropes } from '../utils/formatters';
 
 interface InputStudioProps {
   post: PostData;
@@ -25,7 +24,6 @@ export const InputStudio: React.FC<InputStudioProps> = ({
   const polishedCharCount = post.polishedContent.length;
   const rawCharCount = post.rawContent.length;
   const targetSlug = getDefaultPostSlug(post);
-  const detectedTropes = detectAiTropes(post.polishedContent);
 
   return (
     <div className="bg-[#F4F1EA] border border-stone-200 rounded-3xl p-3.5 sm:p-5 shadow-sm flex flex-col gap-4 sm:gap-5">
@@ -180,47 +178,16 @@ export const InputStudio: React.FC<InputStudioProps> = ({
             value={post.polishedContent}
             onChange={(e) => onChange({ polishedContent: e.target.value })}
             placeholder="Paste or write the polished, structured post here with hooks, bullet points, and conclusions..."
-            rows={15}
-            className="w-full mt-3 bg-transparent text-stone-900 text-sm leading-relaxed placeholder-stone-400 focus:outline-none resize-none font-sans"
+            rows={16}
+            className="w-full mt-3 flex-1 bg-transparent text-stone-900 text-sm leading-relaxed placeholder-stone-400 focus:outline-none resize-none font-sans"
           />
-
-          {/* Polishing Guardrail Footer */}
-          <div className="mt-3 pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5 text-stone-600">
-              {detectedTropes.length === 0 ? (
-                <span className="flex items-center gap-1 text-teal-700 font-medium text-[11px]">
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> No generic AI clichés
-                </span>
-              ) : (
-                <span className="flex items-center gap-1 text-amber-700 font-medium text-[11px]">
-                  <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" /> Found: {detectedTropes.join(', ')}
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                // Quick clean helper to clean obvious AI tropes
-                const cleaned = post.polishedContent
-                  .replace(/in today's fast-paced world,?/gi, 'today')
-                  .replace(/delve into/gi, 'explore')
-                  .replace(/it's a testament to/gi, 'it proves')
-                  .replace(/game-changer/gi, 'breakthrough');
-                onChange({ polishedContent: cleaned });
-              }}
-              className="text-[11px] font-semibold text-teal-700 hover:text-teal-800 transition"
-              title="Replace detected generic AI filler with human phrasing"
-            >
-              Quick De-Cliché
-            </button>
-          </div>
         </div>
 
         {/* COLUMN 2: ORIGINAL HUMAN THINKING */}
-        <div className="flex flex-col bg-[#fffdf7] border border-amber-200/90 rounded-2xl p-4 sm:p-5 shadow-sm relative group focus-within:border-amber-500 transition">
+        <div className="flex flex-col bg-[#FBF7EC] border border-amber-200/80 rounded-2xl p-4 sm:p-5 shadow-sm relative group focus-within:border-amber-500 transition">
           <div className="flex items-center justify-between pb-3 border-b border-amber-200/70">
             <div className="flex items-center gap-2.5">
-              <span className="p-1.5 rounded-xl bg-amber-100 text-amber-800 border border-amber-200">
+              <span className="p-1.5 rounded-xl bg-amber-100/90 text-amber-800 border border-amber-200">
                 <Brain className="w-4 h-4" aria-hidden="true" />
               </span>
               <div>
@@ -241,7 +208,7 @@ export const InputStudio: React.FC<InputStudioProps> = ({
           </div>
 
           {/* Context Origin Inputs */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/80">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 p-2.5 rounded-xl bg-amber-100/40 border border-amber-200/70">
             <div className="flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
               <input
@@ -271,26 +238,9 @@ export const InputStudio: React.FC<InputStudioProps> = ({
             value={post.rawContent}
             onChange={(e) => onChange({ rawContent: e.target.value })}
             placeholder="Pour your raw thoughts here without editing. Voice transcripts, messy bullet points, mind maps, links, frustrations, actual metrics..."
-            rows={13}
-            className="w-full mt-3 paper-notebook rounded-xl p-3 sm:pl-20 bg-transparent text-stone-900 text-sm leading-[28px] placeholder-stone-400 focus:outline-none resize-none font-mono"
+            rows={14}
+            className="w-full mt-3 flex-1 bg-transparent text-stone-900 text-sm leading-relaxed placeholder-stone-400 focus:outline-none resize-none font-mono"
           />
-
-          {/* Authenticity Prompt Helper */}
-          <div className="mt-3 pt-3 border-t border-amber-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-[11px] text-amber-900/80 italic">
-              Tip: Include the real struggle, links, or mind-map notes so the contrast shines.
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                const sampleAdd = "\n\nNote: If we're being honest, this was 10x harder than I'm making it sound.";
-                onChange({ rawContent: post.rawContent + sampleAdd });
-              }}
-              className="text-[11px] font-semibold text-amber-800 hover:text-amber-950 transition"
-            >
-              + Add Real Note
-            </button>
-          </div>
         </div>
 
       </div>

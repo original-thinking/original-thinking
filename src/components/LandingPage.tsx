@@ -71,7 +71,7 @@ const WORKFLOW_STEPS = [
     step: '03',
     title: 'Paste your AI-polished post on the left-hand pane',
     description:
-      'Drop in your grammar-checked, structured LinkedIn or X version. Built-in checks flag generic AI clichés so your voice stays yours.',
+      'Drop in your grammar-checked, structured LinkedIn or X version—cleanly formatted and ready for your audience.',
     highlight: 'left' as const,
   },
   {
@@ -480,7 +480,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   )}
 
                   {(previewMode === 'split' || previewMode === 'raw') && (
-                    <div className="rounded-2xl paper-notebook border border-amber-200/90 p-5 sm:p-6 sm:pl-24 shadow-sm flex flex-col justify-between gap-4">
+                    <div className="rounded-2xl bg-[#FBF7EC] border border-amber-200/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
                       <div>
                         <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-amber-200/70">
                           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900 uppercase tracking-wider">
@@ -489,7 +489,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           </span>
                           <span className="text-[11px] font-mono text-amber-800">Raw notes + mind map</span>
                         </div>
-                        <div className="text-xs sm:text-sm font-mono text-stone-800 leading-relaxed space-y-2 bg-[#fffdf7]/85 rounded-lg p-1">
+                        <div className="text-xs sm:text-sm font-mono text-stone-800 leading-relaxed space-y-2">
                           <p className="font-semibold text-amber-950">
                             6:18 AM scratch notes after debugging staging for 4 hrs...
                           </p>
@@ -726,7 +726,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </p>
                     <div className="mt-4 pt-3 border-t border-stone-100 text-[11px] text-teal-700 font-medium flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Quick De-Cliché guardrail included</span>
+                      <span>Ready for LinkedIn &amp; X</span>
                     </div>
                   </div>
 
