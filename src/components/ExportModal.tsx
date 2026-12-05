@@ -4,7 +4,7 @@ import {
   ExternalLink, Sparkles, Brain, HelpCircle, CheckCircle2
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { PostData } from '../types';
+import { PostData, ArtifactRecord } from '../types';
 import {
   generateLinkedInText,
   generateXThread,
@@ -16,9 +16,10 @@ interface ExportModalProps {
   post: PostData;
   isOpen: boolean;
   onClose: () => void;
+  onRecordArtifact?: (artifact: ArtifactRecord) => void;
 }
 
-export const ExportModal: React.FC<ExportModalProps> = ({ post, isOpen, onClose }) => {
+export const ExportModal: React.FC<ExportModalProps> = ({ post, isOpen, onClose, onRecordArtifact }) => {
   const [activeTab, setActiveTab] = useState<'linkedin' | 'x' | 'pdf' | 'embed'>('linkedin');
   const [includeFold, setIncludeFold] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -34,9 +35,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({ post, isOpen, onClose 
     });
   };
 
-  const copyToClipboard = (text: string, key: string) => {
+  const copyToClipboard = (
+    text: string,
+    key: string,
+    artifactType: ArtifactRecord['type'],
+    artifactLabel: string
+  ) => {
     navigator.clipboard.writeText(text);
     setCopiedKey(key);
+    onRecordArtifact?.({
+      type: artifactType,
+      label: artifactLabel,
+      generatedAt: new Date().toISOString(),
+    });
     triggerConfetti();
     setTimeout(() => setCopiedKey(null), 2500);
   };
@@ -45,6 +56,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({ post, isOpen, onClose 
     try {
       setIsGeneratingPdf(true);
       await generateLinkedInCarouselPdf(post);
+      onRecordArtifact?.({
+        type: 'linkedin-pdf',
+        label: 'LinkedIn PDF Carousel (1080x1350)',
+        generatedAt: new Date().toISOString(),
+      });
       triggerConfetti();
     } catch (err) {
       console.error('Failed to generate PDF', err);
@@ -158,7 +174,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ post, isOpen, onClose 
                   className="w-full text-xs font-mono bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-slate-300 focus:outline-none"
                 />
                 <button
-                  onClick={() => copyToClipboard(linkedInText, 'linkedin-text')}
+                  onClick={() => copyToClipboard(linkedInText, 'linkedin-text', 'linkedin-text', includeFold ? 'LinkedIn Text (With Fold)' : 'LinkedIn Text')}
                   className="absolute top-3 right-3 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition"
                 >
                   {copiedKey === 'linkedin-text' ? (
@@ -233,7 +249,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ post, isOpen, onClose 
                     className="w-full text-xs font-mono bg-slate-950 border border-slate-800 rounded-xl p-3 text-slate-300 focus:outline-none"
                   />
                   <button
-                    onClick={() => copyToClipboard(xThread.tweet1, 'tweet-1')}
+                    onClick={() => copyToClipboard(xThread.tweet1, 'tweet-1', 'x-thread', 'X (Twitter) Thread')}
                     className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs transition"
                     title="Copy Tweet 1"
                   >
@@ -256,7 +272,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ post, isOpen, onClose 
                     className="w-full text-xs font-mono bg-slate-950 border border-slate-800 rounded-xl p-3 text-slate-300 focus:outline-none"
                   />
                   <button
-                    onClick={() => copyToClipboard(xThread.reply, 'tweet-reply')}
+                    onClick={() => copyToClipboard(xThread.reply, 'tweet-reply', 'x-thread', 'X (Twitter) Thread')}
                     className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs transition"
                     title="Copy Tweet Reply"
                   >
@@ -281,7 +297,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ post, isOpen, onClose 
                   className="w-full text-xs font-mono bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-slate-300 focus:outline-none"
                 />
                 <button
-                  onClick={() => copyToClipboard(embedCode, 'embed-code')}
+                  onClick={() => copyToClipboard(embedCode, 'embed-code', 'embed-html', 'Interactive HTML Embed')}
                   className="absolute top-3 right-3 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md transition"
                 >
                   {copiedKey === 'embed-code' ? (

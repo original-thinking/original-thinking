@@ -4,7 +4,7 @@ import {
   Sparkles, Brain, ShieldCheck, FileText, MessageSquare, Layers
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { PostData, AuthStatus, ConnectedAccount } from '../types';
+import { PostData, AuthStatus, SocialPublishRecord, ArtifactRecord } from '../types';
 import { generateLinkedInText, generateXThread } from '../utils/formatters';
 
 interface PublishModalProps {
@@ -14,6 +14,8 @@ interface PublishModalProps {
   authStatus: AuthStatus;
   onConnect: (platform: 'linkedin' | 'x') => Promise<void>;
   onDisconnect: (platform: 'linkedin' | 'x') => Promise<void>;
+  onRecordSocialPublish?: (record: SocialPublishRecord) => void;
+  onRecordArtifact?: (artifact: ArtifactRecord) => void;
 }
 
 export const PublishModal: React.FC<PublishModalProps> = ({
@@ -23,6 +25,8 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   authStatus,
   onConnect,
   onDisconnect,
+  onRecordSocialPublish,
+  onRecordArtifact,
 }) => {
   const [targetLinkedIn, setTargetLinkedIn] = useState(true);
   const [targetX, setTargetX] = useState(true);
@@ -82,6 +86,25 @@ export const PublishModal: React.FC<PublishModalProps> = ({
             postUrl: data.postUrl,
             message: data.message,
           };
+          onRecordSocialPublish?.({
+            platform: 'linkedin',
+            format: linkedinFormat === 'carousel' ? 'PDF Carousel' : 'Text Post',
+            publishedAt: data.publishedAt || new Date().toISOString(),
+            postUrl: data.postUrl,
+          });
+          if (linkedinFormat === 'carousel') {
+            onRecordArtifact?.({
+              type: 'linkedin-pdf',
+              label: 'LinkedIn PDF Carousel (1080x1350)',
+              generatedAt: data.publishedAt || new Date().toISOString(),
+            });
+          } else {
+            onRecordArtifact?.({
+              type: 'linkedin-text',
+              label: 'LinkedIn Text Post',
+              generatedAt: data.publishedAt || new Date().toISOString(),
+            });
+          }
         }
       }
 
@@ -107,6 +130,17 @@ export const PublishModal: React.FC<PublishModalProps> = ({
             postUrl: data.postUrl,
             message: data.message,
           };
+          onRecordSocialPublish?.({
+            platform: 'x',
+            format: xFormat === 'thread' ? '2-Tweet Thread' : 'Single Tweet',
+            publishedAt: data.publishedAt || new Date().toISOString(),
+            postUrl: data.postUrl,
+          });
+          onRecordArtifact?.({
+            type: 'x-thread',
+            label: xFormat === 'thread' ? 'X (Twitter) 2-Tweet Thread' : 'X (Twitter) Single Tweet',
+            generatedAt: data.publishedAt || new Date().toISOString(),
+          });
         }
       }
 

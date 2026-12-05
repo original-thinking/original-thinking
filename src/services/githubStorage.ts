@@ -1,4 +1,5 @@
-import { PostData } from '../types';
+import { PostData, ArtifactRecord, SocialPublishRecord, GitCommitRecord } from '../types';
+import { calculateDiffMetrics } from '../utils/formatters';
 
 export interface GitHubUser {
   login: string;
@@ -151,7 +152,7 @@ export async function getRepoInfo(token: string, owner: string, repo: string): P
  * Resolves the repository's default branch and checks whether the repository is currently empty (0 commits).
  * Passing `branch` to PUT /contents on an empty GitHub repo returns 404 because the branch ref does not exist yet.
  */
-async function getRepoBranchStatus(
+export async function getRepoBranchStatus(
   token: string,
   owner: string,
   repo: string,
@@ -220,6 +221,12 @@ export async function createPostsRepository(
 export function serializePostToMarkdown(post: PostData): string {
   const safeTags = (post.tags || []).map((t) => `  - "${t.replace(/"/g, '\\"')}"`).join('\n');
   const displayTitle = post.title?.trim() || post.id;
+  const now = new Date().toISOString();
+  const createdAt = post.createdAt || now;
+  const authenticityScore =
+    post.authenticityScore ?? calculateDiffMetrics(post.rawContent, post.polishedContent).authenticityScore;
+  const artifactsJson = JSON.stringify(post.artifactsGenerated || []);
+  const socialPostsJson = JSON.stringify(post.socialPosts || []);
 
   return `---
 id: "${post.id}"
@@ -230,9 +237,13 @@ authorTitle: "${post.authorTitle.replace(/"/g, '\\"')}"
 authorAvatar: "${post.authorAvatar.replace(/"/g, '\\"')}"
 rawNoteDate: "${post.rawNoteDate.replace(/"/g, '\\"')}"
 rawNoteContext: "${post.rawNoteContext.replace(/"/g, '\\"')}"
+createdAt: "${createdAt}"
+savedAt: "${now}"
+authenticityScore: ${authenticityScore}
+artifactsGenerated: ${artifactsJson}
+socialPosts: ${socialPostsJson}
 tags:
 ${safeTags}
-savedAt: "${new Date().toISOString()}"
 ---
 
 # ✨ Version 1: AI Polished Post
@@ -264,6 +275,16 @@ export function parseMarkdownToPost(markdown: string, fallbackId = 'loaded-post'
       const match = frontmatter.match(new RegExp(`^${key}:\\s*"(.*?)"`, 'm'));
       return match ? match[1] : '';
     };
+    const getJsonArray = <T,>(key: string): T[] => {
+      const match = frontmatter.match(new RegExp(`^${key}:\\s*(\\[.*\\])`, 'm'));
+      if (!match) return [];
+      try {
+        const parsed = JSON.parse(match[1]);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
 
     const id = getValue('id') || fallbackId;
     const title = getValue('title') || 'Untitled Post';
@@ -273,6 +294,14 @@ export function parseMarkdownToPost(markdown: string, fallbackId = 'loaded-post'
     const authorAvatar = getValue('authorAvatar') || '';
     const rawNoteDate = getValue('rawNoteDate') || '';
     const rawNoteContext = getValue('rawNoteContext') || '';
+    const createdAt = getValue('createdAt') || getValue('savedAt') || undefined;
+    const savedAt = getValue('savedAt') || undefined;
+
+    const scoreMatch = frontmatter.match(/^authenticityScore:\s*(\d+)/m);
+    const authenticityScore = scoreMatch ? Number(scoreMatch[1]) : undefined;
+
+    const artifactsGenerated = getJsonArray<ArtifactRecord>('artifactsGenerated');
+    const socialPosts = getJsonArray<SocialPublishRecord>('socialPosts');
 
     // Extract tags
     const tagsMatch = frontmatter.match(/tags:\n([\s\S]*?)(?=\w+:|$)/);
@@ -320,6 +349,11 @@ export function parseMarkdownToPost(markdown: string, fallbackId = 'loaded-post'
       authorAvatar,
       rawNoteDate,
       rawNoteContext,
+      createdAt,
+      savedAt,
+      authenticityScore,
+      artifactsGenerated,
+      socialPosts,
       tags: tags.length ? tags : ['#OriginalThinking'],
       polishedContent,
       rawContent,
@@ -474,16 +508,15 @@ export async function listPostsFromGitHubRepo(
 }
 
 /**
- * Load a specific post file and parse it into PostData
+ * Load a specific post file using a known branch (fast path for batch loading)
  */
-export async function loadPostFromGitHubRepo(
+export async function loadPostFromGitHubRepoWithBranch(
   token: string,
   owner: string,
   repo: string,
   filePath: string,
-  preferredBranch?: string
+  branch: string
 ): Promise<PostData> {
-  const { branch } = await getRepoBranchStatus(token, owner, repo, preferredBranch);
   const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
 
   const res = await fetch(
@@ -500,6 +533,56 @@ export async function loadPostFromGitHubRepo(
   const fallbackId = fileData.name.replace(/\.md$/, '');
 
   return parseMarkdownToPost(decodedContent, fallbackId);
+}
+
+/**
+ * Load a specific post file and parse it into PostData
+ */
+export async function loadPostFromGitHubRepo(
+  token: string,
+  owner: string,
+  repo: string,
+  filePath: string,
+  preferredBranch?: string
+): Promise<PostData> {
+  const { branch } = await getRepoBranchStatus(token, owner, repo, preferredBranch);
+  return loadPostFromGitHubRepoWithBranch(token, owner, repo, filePath, branch);
+}
+
+/**
+ * Fetch commit change history for a specific post file in the repository
+ */
+export async function listFileCommits(
+  token: string,
+  owner: string,
+  repo: string,
+  filePath: string,
+  preferredBranch?: string
+): Promise<GitCommitRecord[]> {
+  try {
+    const { branch, isEmpty } = await getRepoBranchStatus(token, owner, repo, preferredBranch);
+    if (isEmpty) return [];
+
+    const res = await fetch(
+      `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?path=${encodeURIComponent(filePath)}&sha=${encodeURIComponent(branch)}&per_page=20`,
+      { headers: getHeaders(token) }
+    );
+
+    if (!res.ok) return [];
+    const data = await res.json();
+    if (!Array.isArray(data)) return [];
+
+    return data.map((c: any) => ({
+      sha: c.sha,
+      message: c.commit?.message || 'Commit',
+      authorName: c.commit?.author?.name || c.author?.login || 'Author',
+      authorAvatar: c.author?.avatar_url,
+      date: c.commit?.author?.date || '',
+      html_url: c.html_url,
+    }));
+  } catch {
+    return [];
+  }
 }
 
 /**

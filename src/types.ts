@@ -1,3 +1,25 @@
+export interface ArtifactRecord {
+  type: 'linkedin-text' | 'linkedin-pdf' | 'x-thread' | 'embed-html';
+  label: string;
+  generatedAt: string;
+}
+
+export interface SocialPublishRecord {
+  platform: 'linkedin' | 'x';
+  format: string;
+  publishedAt: string;
+  postUrl?: string;
+}
+
+export interface GitCommitRecord {
+  sha: string;
+  message: string;
+  authorName: string;
+  authorAvatar?: string;
+  date: string;
+  html_url: string;
+}
+
 export interface PostData {
   id: string;
   title: string;
@@ -10,6 +32,11 @@ export interface PostData {
   rawNoteDate: string;
   rawNoteContext: string;
   tags: string[];
+  createdAt?: string;
+  savedAt?: string;
+  authenticityScore?: number;
+  artifactsGenerated?: ArtifactRecord[];
+  socialPosts?: SocialPublishRecord[];
 }
 
 export type Platform = 'linkedin' | 'x' | 'embed';

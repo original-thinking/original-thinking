@@ -6,12 +6,15 @@ import { DiffInspector } from './components/DiffInspector';
 import { ExportModal } from './components/ExportModal';
 import { PublishModal } from './components/PublishModal';
 import { GitHubSyncModal } from './components/GitHubSyncModal';
+import { SavedPostsView } from './components/SavedPostsView';
 import { samplePresets } from './data/samplePresets';
-import { PostData, DeviceMode, AuthStatus } from './types';
+import {
+  PostData, DeviceMode, AuthStatus, ArtifactRecord, SocialPublishRecord
+} from './types';
 import { calculateDiffMetrics } from './utils/formatters';
 import { loadAuthorProfile, saveAuthorProfile } from './utils/profileStorage';
 import { GitHubUser, validateGitHubToken } from './services/githubStorage';
-import { Eye, Edit3, GitCompare, FolderGit2 } from 'lucide-react';
+import { Eye, Edit3, GitCompare } from 'lucide-react';
 
 function applySavedProfileToPost(post: PostData): PostData {
   const saved = loadAuthorProfile();
@@ -28,7 +31,10 @@ function applySavedProfileToPost(post: PostData): PostData {
 
 export const App: React.FC = () => {
   const [currentPost, setCurrentPost] = useState<PostData>(() =>
-    applySavedProfileToPost(samplePresets[0])
+    applySavedProfileToPost({
+      ...samplePresets[0],
+      createdAt: new Date().toISOString(),
+    })
   );
   // Default landing page: Dual-Pane Input Studio
   const [activeTab, setActiveTab] = useState<'editor' | 'simulator' | 'diff'>('editor');
@@ -36,7 +42,7 @@ export const App: React.FC = () => {
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isPublishOpen, setIsPublishOpen] = useState(false);
   const [isGitHubSyncOpen, setIsGitHubSyncOpen] = useState(false);
-  const [githubModalTab, setGithubModalTab] = useState<'sync' | 'browser'>('sync');
+  const [isSavedPostsOpen, setIsSavedPostsOpen] = useState(false);
 
   const [githubUser, setGithubUser] = useState<GitHubUser | null>(null);
   const [isProfileSaved, setIsProfileSaved] = useState<boolean>(() => Boolean(loadAuthorProfile()));
@@ -94,6 +100,7 @@ export const App: React.FC = () => {
 
   const handleGitHubDisconnected = useCallback(() => {
     setGithubUser(null);
+    setIsSavedPostsOpen(false);
   }, []);
 
   // Auto-restore GitHub session on mount if PAT is stored in localStorage
@@ -160,8 +167,27 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleRecordArtifact = (artifact: ArtifactRecord) => {
+    setCurrentPost((prev) => ({
+      ...prev,
+      artifactsGenerated: [...(prev.artifactsGenerated || []), artifact],
+    }));
+  };
+
+  const handleRecordSocialPublish = (record: SocialPublishRecord) => {
+    setCurrentPost((prev) => ({
+      ...prev,
+      socialPosts: [...(prev.socialPosts || []), record],
+    }));
+  };
+
   const handleSelectPreset = (preset: PostData) => {
-    setCurrentPost(applySavedProfileToPost(preset));
+    setCurrentPost(
+      applySavedProfileToPost({
+        ...preset,
+        createdAt: new Date().toISOString(),
+      })
+    );
   };
 
   const handleConnect = async (platform: 'linkedin' | 'x') => {
@@ -222,15 +248,13 @@ export const App: React.FC = () => {
         authorAvatar: prev.authorAvatar,
         rawNoteDate: 'Just now',
         rawNoteContext: '',
+        createdAt: new Date().toISOString(),
+        artifactsGenerated: [],
+        socialPosts: [],
         tags: ['#OriginalThinking', '#Authenticity'],
       })
     );
     setActiveTab('editor');
-  };
-
-  const openGitHubModal = (tab: 'sync' | 'browser') => {
-    setGithubModalTab(tab);
-    setIsGitHubSyncOpen(true);
   };
 
   return (
@@ -242,8 +266,8 @@ export const App: React.FC = () => {
         onSelectPreset={handleSelectPreset}
         onOpenExport={() => setIsExportOpen(true)}
         onOpenPublish={() => setIsPublishOpen(true)}
-        onOpenGitHubSync={() => openGitHubModal('sync')}
-        onOpenSavedPosts={() => openGitHubModal('browser')}
+        onOpenGitHubSync={() => setIsGitHubSyncOpen(true)}
+        onOpenSavedPosts={() => setIsSavedPostsOpen(true)}
         onNewDraft={handleNewDraft}
         githubUser={githubUser}
       />
@@ -295,25 +319,13 @@ export const App: React.FC = () => {
             </button>
           </div>
 
-          {/* Right Status & Quick Saved Posts Access */}
-          <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-400">
+          {/* Authenticity Indicator */}
+          <div className="flex items-center justify-end gap-2 text-xs text-slate-400">
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
               <span>Authenticity:</span>
               <strong className="text-amber-400 font-bold">{metrics.authenticityScore}%</strong>
             </span>
-
-            {githubUser && (
-              <button
-                type="button"
-                onClick={() => openGitHubModal('browser')}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 hover:border-amber-500/40 text-xs font-medium text-slate-200 hover:text-amber-300 transition"
-                title="View saved posts from your connected GitHub account"
-              >
-                <FolderGit2 className="w-3.5 h-3.5 text-amber-400" />
-                <span>View Saved Posts</span>
-              </button>
-            )}
           </div>
 
         </div>
@@ -353,6 +365,7 @@ export const App: React.FC = () => {
         post={currentPost}
         isOpen={isExportOpen}
         onClose={() => setIsExportOpen(false)}
+        onRecordArtifact={handleRecordArtifact}
       />
 
       {/* 1-Click Direct Social Publish Modal */}
@@ -363,20 +376,33 @@ export const App: React.FC = () => {
         authStatus={authStatus}
         onConnect={handleConnect}
         onDisconnect={handleDisconnect}
+        onRecordSocialPublish={handleRecordSocialPublish}
+        onRecordArtifact={handleRecordArtifact}
       />
 
-      {/* GitHub Repo Storage & Sync Modal (GitHub Pages Mode) */}
+      {/* GitHub Account & Commit Modal */}
       <GitHubSyncModal
         isOpen={isGitHubSyncOpen}
         onClose={() => setIsGitHubSyncOpen(false)}
         currentPost={currentPost}
         onUpdatePost={handlePostChange}
-        onLoadPost={(post) => setCurrentPost(post)}
         githubUser={githubUser}
         onUserConnected={handleGitHubConnected}
         onUserDisconnected={handleGitHubDisconnected}
-        initialTab={githubModalTab}
       />
+
+      {/* Dedicated Full-Screen Saved Posts View */}
+      {githubUser && (
+        <SavedPostsView
+          isOpen={isSavedPostsOpen}
+          onClose={() => setIsSavedPostsOpen(false)}
+          githubUser={githubUser}
+          onOpenInStudio={(post) => {
+            setCurrentPost(post);
+            setActiveTab('editor');
+          }}
+        />
+      )}
 
     </div>
   );
