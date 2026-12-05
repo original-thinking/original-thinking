@@ -10,6 +10,7 @@ import {
   renderXCarouselSlides,
   generateLinkedInCarouselPdf,
   downloadXCarouselZip,
+  loadSavedCarouselStyle,
   CarouselAspect,
 } from '../utils/pdfGenerator';
 import {
@@ -263,7 +264,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
 
         if (linkedinFormat === 'carousel') {
           setPublishProgress('Rendering & downloading LinkedIn PDF Carousel...');
-          await generateLinkedInCarouselPdf(post);
+          await generateLinkedInCarouselPdf(post, undefined, loadSavedCarouselStyle());
           const safeId = (post.id || 'original-thinking').replace(/[^a-zA-Z0-9_-]/g, '-');
           assetDownloaded = `${safeId}-linkedin-toggle-carousel.pdf`;
           onRecordArtifact?.({
@@ -383,7 +384,12 @@ export const PublishModal: React.FC<PublishModalProps> = ({
 
         if (xFormat === 'carousel') {
           setPublishProgress('Rendering & downloading 2-PNG X Carousel ZIP...');
-          const slides = await downloadXCarouselZip(post, undefined, xCarouselAspect);
+          const slides = await downloadXCarouselZip(
+            post,
+            undefined,
+            xCarouselAspect,
+            loadSavedCarouselStyle()
+          );
           xSlidesCount = slides.length;
           const safeId = (post.id || 'original-thinking').replace(/[^a-zA-Z0-9_-]/g, '-');
           assetDownloaded = `${safeId}-x-image-carousel.zip`;
@@ -438,7 +444,11 @@ export const PublishModal: React.FC<PublishModalProps> = ({
       let xSlidesCount: number | undefined;
       if (xFormat === 'carousel') {
         setPublishProgress('Rendering 2 PNG slides (Polished + Raw) for X...');
-        const renderedXSlides = await renderXCarouselSlides(post, xCarouselAspect);
+        const renderedXSlides = await renderXCarouselSlides(
+          post,
+          xCarouselAspect,
+          loadSavedCarouselStyle()
+        );
         xSlidesCount = renderedXSlides.length;
         setPublishProgress('Publishing 2-image carousel to X...');
       } else {

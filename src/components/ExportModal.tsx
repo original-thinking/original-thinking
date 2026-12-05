@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import {
   X, Copy, Check, Download, Share2, Layers, FileText,
   Sparkles, CheckCircle2, Globe, Link2, AlertTriangle,
-  ChevronLeft, ChevronRight, Loader2, Images, LayoutGrid, Smartphone
+  ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2,
+  Images, LayoutGrid, Smartphone, Palette, SlidersHorizontal, RotateCcw
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PostData, ArtifactRecord } from '../types';
@@ -19,7 +20,13 @@ import {
   downloadXCarouselZip,
   downloadSingleCarouselSlide,
   CarouselSlide,
-  CarouselAspect
+  CarouselAspect,
+  CarouselThemeId,
+  CarouselStyleOptions,
+  CAROUSEL_THEMES,
+  DEFAULT_CAROUSEL_STYLE,
+  loadSavedCarouselStyle,
+  saveCarouselStyle
 } from '../utils/pdfGenerator';
 
 interface ExportModalProps {
@@ -53,6 +60,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [previewError, setPreviewError] = useState('');
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
 
+  const [carouselStyle, setCarouselStyle] = useState<CarouselStyleOptions>(() =>
+    loadSavedCarouselStyle()
+  );
+  const [showStyleCustomizer, setShowStyleCustomizer] = useState(true);
+
+  const updateCarouselStyle = (partial: Partial<CarouselStyleOptions>) => {
+    setCarouselStyle((prev) => {
+      const next = { ...prev, ...partial };
+      saveCarouselStyle(next);
+      return next;
+    });
+  };
+
   // Render live carousel preview whenever modal is open on the Carousels tab
   useEffect(() => {
     if (!isOpen || activeTab !== 'carousels') return;
@@ -60,17 +80,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     let cancelled = false;
     setPreviewLoading(true);
     setPreviewError('');
-    setActiveSlideIndex(0);
 
     const renderPromise =
       carouselPlatform === 'x'
-        ? renderXCarouselSlides(post, xAspect)
-        : renderLinkedInCarouselSlides(post);
+        ? renderXCarouselSlides(post, xAspect, carouselStyle)
+        : renderLinkedInCarouselSlides(post, carouselStyle);
 
     renderPromise
       .then((slides) => {
         if (cancelled) return;
         setPreviewSlides(slides);
+        setActiveSlideIndex((prev) => (prev < slides.length ? prev : 0));
       })
       .catch((err) => {
         if (cancelled) return;
@@ -84,7 +104,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, activeTab, carouselPlatform, post, xAspect]);
+  }, [isOpen, activeTab, carouselPlatform, post, xAspect, carouselStyle]);
 
   if (!isOpen) return null;
 
@@ -116,10 +136,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const handleDownloadPdf = async () => {
     try {
       setIsGeneratingPdf(true);
-      await generateLinkedInCarouselPdf(post, previewSlides.length > 0 ? previewSlides : undefined);
+      await generateLinkedInCarouselPdf(
+        post,
+        previewSlides.length > 0 ? previewSlides : undefined,
+        carouselStyle
+      );
+      const themeName = CAROUSEL_THEMES[carouselStyle.themeId]?.name || 'Editorial Paper';
       onRecordArtifact?.({
         type: 'linkedin-pdf',
-        label: `LinkedIn PDF Carousel (${previewSlides.length || 2} slides, 1080x1350)`,
+        label: `LinkedIn PDF Carousel (${previewSlides.length || 2} slides, ${themeName})`,
         generatedAt: new Date().toISOString(),
       });
       triggerConfetti();
@@ -136,12 +161,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       const slides = await downloadXCarouselZip(
         post,
         previewSlides.length > 0 ? previewSlides : undefined,
-        xAspect
+        xAspect,
+        carouselStyle
       );
       const dims = xAspect === '1:1' ? '1080x1080' : '1080x1350';
+      const themeName = CAROUSEL_THEMES[carouselStyle.themeId]?.name || 'Editorial Paper';
       onRecordArtifact?.({
         type: 'x-image-carousel',
-        label: `X 2-Image Carousel (${slides.length} PNGs, ${dims})`,
+        label: `X 2-Image Carousel (${slides.length} PNGs, ${dims}, ${themeName})`,
         generatedAt: new Date().toISOString(),
       });
       triggerConfetti();
@@ -170,6 +197,36 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const embedCode = generateEmbedHtml(post);
   const linkedInMarkdownFound = detectMarkdownSyntax(linkedInText);
   const xMarkdownFound = detectMarkdownSyntax(`${xThread.tweet1}\n${xThread.reply}`);
+  const isCustomStyleModified =
+    JSON.stringify(carouselStyle) !== JSON.stringify(DEFAULT_CAROUSEL_STYLE);
+
+  const includeToggleItems: Array<{
+    key: keyof Pick<
+      CarouselStyleOptions,
+      'showAuthorHeader' | 'showTitle' | 'showTags' | 'showRawMetadata' | 'showTopSwitchBar' | 'showSwipeButton'
+    >;
+    label: string;
+  }> = [
+    { key: 'showAuthorHeader', label: 'Author Card' },
+    { key: 'showTitle', label: 'Title' },
+    { key: 'showTags', label: 'Tags' },
+    { key: 'showRawMetadata', label: 'Date & Context' },
+    { key: 'showTopSwitchBar', label: 'Top Toggle Bar' },
+    { key: 'showSwipeButton', label: 'Swipe Button' },
+  ];
+
+  const lookToggleItems: Array<{
+    key: keyof Pick<
+      CarouselStyleOptions,
+      'addBorder' | 'portraitEffect' | 'showLeftAccentStripe' | 'cardShadow'
+    >;
+    label: string;
+  }> = [
+    { key: 'addBorder', label: 'Add Border' },
+    { key: 'portraitEffect', label: 'Portrait Effect' },
+    { key: 'showLeftAccentStripe', label: 'Accent Stripe' },
+    { key: 'cardShadow', label: 'Card Shadow' },
+  ];
 
   return (
     <div
@@ -269,7 +326,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#FCFBF8] border border-stone-200">
                 <button
                   type="button"
-                  onClick={() => setCarouselPlatform('linkedin')}
+                  onClick={() => {
+                    setCarouselPlatform('linkedin');
+                    setActiveSlideIndex(0);
+                  }}
                   className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition ${
                     carouselPlatform === 'linkedin'
                       ? 'bg-amber-500 text-stone-950 font-bold shadow-sm'
@@ -284,7 +344,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setCarouselPlatform('x')}
+                  onClick={() => {
+                    setCarouselPlatform('x');
+                    setActiveSlideIndex(0);
+                  }}
                   className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition ${
                     carouselPlatform === 'x'
                       ? 'bg-stone-900 text-white font-bold shadow-sm'
@@ -294,6 +357,156 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   <span className="font-bold">𝕏</span>
                   <span>X 2-Image Carousel</span>
                 </button>
+              </div>
+
+              {/* THEME & LOOK CUSTOMIZER PANEL */}
+              <div className="rounded-xl border border-stone-200 bg-[#FCFBF8] overflow-hidden">
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-[#F4F1EA]/70 border-b border-stone-200/70">
+                  <button
+                    type="button"
+                    onClick={() => setShowStyleCustomizer((prev) => !prev)}
+                    aria-expanded={showStyleCustomizer}
+                    className="flex items-center gap-2 text-xs font-bold text-stone-900 hover:text-teal-800 transition"
+                  >
+                    <Palette className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
+                    <span>Theme Colors &amp; Look</span>
+                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-600">
+                      {CAROUSEL_THEMES[carouselStyle.themeId].name}
+                    </span>
+                    {showStyleCustomizer ? (
+                      <ChevronUp className="w-3.5 h-3.5 text-stone-500" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5 text-stone-500" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  {isCustomStyleModified && (
+                    <button
+                      type="button"
+                      onClick={() => updateCarouselStyle(DEFAULT_CAROUSEL_STYLE)}
+                      className="text-[11px] font-semibold text-stone-600 hover:text-stone-950 inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-stone-200/60 transition"
+                      title="Reset theme & look to defaults"
+                    >
+                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                      <span>Reset</span>
+                    </button>
+                  )}
+                </div>
+
+                {showStyleCustomizer && (
+                  <div className="p-3.5 space-y-3 text-xs">
+                    {/* Theme Color Swatches */}
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">
+                        Color Theme
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(Object.keys(CAROUSEL_THEMES) as CarouselThemeId[]).map((themeKey) => {
+                          const t = CAROUSEL_THEMES[themeKey];
+                          const isSelected = carouselStyle.themeId === themeKey;
+                          return (
+                            <button
+                              key={themeKey}
+                              type="button"
+                              onClick={() => updateCarouselStyle({ themeId: themeKey })}
+                              title={t.description}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${
+                                isSelected
+                                  ? 'bg-stone-900 text-white border-stone-900 shadow-sm'
+                                  : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
+                              }`}
+                            >
+                              <span className="inline-flex items-center -space-x-1 shrink-0" aria-hidden="true">
+                                <span
+                                  className="w-3 h-3 rounded-full border border-white/80"
+                                  style={{ backgroundColor: t.swatchPrimary }}
+                                />
+                                <span
+                                  className="w-3 h-3 rounded-full border border-white/80"
+                                  style={{ backgroundColor: t.swatchSecondary }}
+                                />
+                              </span>
+                              <span>{t.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Things to Include */}
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block">
+                        Things to Include
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {includeToggleItems.map((item) => {
+                          const enabled = carouselStyle[item.key];
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() => updateCarouselStyle({ [item.key]: !enabled })}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                                enabled
+                                  ? 'bg-teal-50 border-teal-300 text-teal-900'
+                                  : 'bg-white border-stone-200 text-stone-500 hover:text-stone-800'
+                              }`}
+                            >
+                              {enabled && <Check className="w-3 h-3 text-teal-700" aria-hidden="true" />}
+                              <span>{item.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Look, Frame & Visual Effects */}
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1">
+                        <SlidersHorizontal className="w-3 h-3" aria-hidden="true" />
+                        Look &amp; Effects
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {/* Texture Segmented Pill */}
+                        <div className="inline-flex p-0.5 rounded-lg bg-[#F4F1EA] border border-stone-200">
+                          {(['dots', 'grid', 'clean'] as const).map((tex) => (
+                            <button
+                              key={tex}
+                              type="button"
+                              onClick={() => updateCarouselStyle({ backgroundTexture: tex })}
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold capitalize transition ${
+                                carouselStyle.backgroundTexture === tex
+                                  ? 'bg-white text-stone-900 shadow-sm'
+                                  : 'text-stone-600 hover:text-stone-900'
+                              }`}
+                            >
+                              {tex}
+                            </button>
+                          ))}
+                        </div>
+
+                        {lookToggleItems.map((item) => {
+                          const enabled = carouselStyle[item.key];
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() => updateCarouselStyle({ [item.key]: !enabled })}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                                enabled
+                                  ? 'bg-amber-50 border-amber-300 text-amber-950'
+                                  : 'bg-white border-stone-200 text-stone-500 hover:text-stone-800'
+                              }`}
+                            >
+                              {enabled && <Check className="w-3 h-3 text-amber-700" aria-hidden="true" />}
+                              <span>{item.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {carouselPlatform === 'linkedin' ? (
@@ -334,7 +547,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       </span>
                     </div>
 
-                    {previewLoading ? (
+                    {previewLoading && previewSlides.length === 0 ? (
                       <div className="aspect-[4/5] max-w-[340px] mx-auto rounded-xl bg-white border border-stone-200 flex flex-col items-center justify-center gap-2 text-xs text-stone-500">
                         <Loader2 className="w-6 h-6 animate-spin text-teal-700" aria-hidden="true" />
                         <span>Rendering slide preview...</span>
@@ -496,7 +709,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       </span>
                     </div>
 
-                    {previewLoading ? (
+                    {previewLoading && previewSlides.length === 0 ? (
                       <div
                         className={`${
                           xAspect === '1:1' ? 'aspect-square' : 'aspect-[4/5]'
