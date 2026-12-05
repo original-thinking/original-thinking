@@ -541,7 +541,7 @@ export const App: React.FC = () => {
             </button>
           </div>
 
-          {/* 5 Ordered Actions: 1. New, 2. Save, 3. Make Public, 4. Copy & Export, 5. 1-Click Post */}
+          {/* 5 Ordered Actions: 1. New, 2. Save, 3. Make Public, 4. Manual Post, 5. 1-Click Post */}
           <div className="flex items-center justify-end gap-2 text-xs flex-wrap">
             {/* 1. New */}
             <div className="relative group">
@@ -613,19 +613,20 @@ export const App: React.FC = () => {
               </div>
             </div>
 
-            {/* 4. Copy & Export (Export icon) */}
+            {/* 4. Manual Post (Export & copy hub, equally prominent with 1-Click Post) */}
             <div className="relative group">
               <button
                 type="button"
                 onClick={() => setIsExportOpen(true)}
-                aria-label="Copy and Export post"
-                title="Copy & Export: Copy formatted LinkedIn/X text, download PDF or X image carousel, or copy embed code"
-                className="min-h-[38px] min-w-[38px] px-2.5 rounded-xl bg-white border border-stone-200 text-teal-700 hover:bg-[#F4F1EA] hover:border-stone-300 inline-flex items-center justify-center transition shadow-sm"
+                aria-label="Manual Post: Export carousels, copy text, or get embed link"
+                title="Manual Post: Export PDF/PNG carousels, copy formatted LinkedIn/X text, or copy embed code"
+                className="min-h-[38px] px-4 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition whitespace-nowrap"
               >
-                <Share className="w-4 h-4" aria-hidden="true" />
+                <Share className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Manual Post</span>
               </button>
               <div className="hidden sm:block pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 text-[11px] text-stone-100 whitespace-nowrap shadow-xl z-40">
-                Copy &amp; Export: Copy text, download PDF / X image carousel, or get embed link
+                Manual Post: Download carousels, copy social copy, or grab embed snippets
               </div>
             </div>
 

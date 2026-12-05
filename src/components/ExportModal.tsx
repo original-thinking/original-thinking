@@ -187,17 +187,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </div>
             <div className="min-w-0">
               <h3 id="export-modal-title" className="font-bold text-sm sm:text-base text-stone-900 truncate">
-                Copy &amp; Export Hub
+                Manual Post
               </h3>
               <p className="text-[11px] sm:text-xs text-stone-600 truncate">
-                Export visual carousels, formatted social copy, or interactive embeds
+                Download visual carousels, copy social text, or grab interactive embeds
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Copy and Export modal"
+            aria-label="Close Manual Post modal"
             className="p-1.5 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/70 transition shrink-0"
           >
             <X className="w-5 h-5" aria-hidden="true" />
