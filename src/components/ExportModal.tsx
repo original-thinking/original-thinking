@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  X, Copy, Check, Download, Share2, Layers,
+  X, Copy, Check, Download, Share2, Layers, FileText,
   Sparkles, CheckCircle2, Globe, Link2, AlertTriangle,
   ChevronLeft, ChevronRight, Loader2, Images, LayoutGrid, Smartphone
 } from 'lucide-react';
@@ -37,7 +37,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onRecordArtifact,
   onOpenPublishLink,
 }) => {
-  const [activeTab, setActiveTab] = useState<'linkedin' | 'x' | 'pdf' | 'x-carousel' | 'embed'>('linkedin');
+  const [activeTab, setActiveTab] = useState<'carousels' | 'text' | 'embeds'>('carousels');
+  const [carouselPlatform, setCarouselPlatform] = useState<'linkedin' | 'x'>('linkedin');
+  const [textPlatform, setTextPlatform] = useState<'linkedin' | 'x'>('linkedin');
+
   const [includeFold, setIncludeFold] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -50,9 +53,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [previewError, setPreviewError] = useState('');
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
 
-  // Render live carousel preview whenever modal is open on the PDF or X Image Carousel tab
+  // Render live carousel preview whenever modal is open on the Carousels tab
   useEffect(() => {
-    if (!isOpen || (activeTab !== 'pdf' && activeTab !== 'x-carousel')) return;
+    if (!isOpen || activeTab !== 'carousels') return;
 
     let cancelled = false;
     setPreviewLoading(true);
@@ -60,7 +63,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setActiveSlideIndex(0);
 
     const renderPromise =
-      activeTab === 'x-carousel'
+      carouselPlatform === 'x'
         ? renderXCarouselSlides(post, xAspect)
         : renderLinkedInCarouselSlides(post);
 
@@ -81,7 +84,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, activeTab, post, xAspect]);
+  }, [isOpen, activeTab, carouselPlatform, post, xAspect]);
 
   if (!isOpen) return null;
 
@@ -176,7 +179,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       aria-labelledby="export-modal-title"
     >
       <div className="w-full max-w-2xl bg-white border border-stone-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
-        
         {/* Modal Header */}
         <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200 flex items-center justify-between gap-2 bg-[#F4F1EA]">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -184,8 +186,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <Share2 className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h3 id="export-modal-title" className="font-bold text-sm sm:text-base text-stone-900 truncate">Copy &amp; Export Hub</h3>
-              <p className="text-[11px] sm:text-xs text-stone-600 truncate">Choose how you want to deploy this post</p>
+              <h3 id="export-modal-title" className="font-bold text-sm sm:text-base text-stone-900 truncate">
+                Copy &amp; Export Hub
+              </h3>
+              <p className="text-[11px] sm:text-xs text-stone-600 truncate">
+                Export visual carousels, formatted social copy, or interactive embeds
+              </p>
             </div>
           </div>
           <button
@@ -198,487 +204,274 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </button>
         </div>
 
-        {/* Export Tabs */}
-        <div className="px-4 sm:px-6 pt-3 sm:pt-4 border-b border-stone-200 flex items-center gap-2 overflow-x-auto bg-[#FCFBF8]">
-          <button
-            type="button"
-            onClick={() => setActiveTab('linkedin')}
-            className={`pb-3 px-3 text-xs font-semibold border-b-2 transition flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'linkedin'
-                ? 'border-linkedin-blue text-linkedin-blue'
-                : 'border-transparent text-stone-500 hover:text-stone-900'
-            }`}
+        {/* 3-Tab Switcher: Carousels | Text | Embeds */}
+        <div className="px-4 sm:px-6 py-2.5 bg-[#FCFBF8] border-b border-stone-200">
+          <div
+            role="tablist"
+            aria-label="Export category"
+            className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#F4F1EA] border border-stone-200"
           >
-            <span className="font-bold">in</span>
-            <span>LinkedIn Text</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'carousels'}
+              onClick={() => setActiveTab('carousels')}
+              className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition ${
+                activeTab === 'carousels'
+                  ? 'bg-white text-amber-900 shadow-sm border border-amber-200'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <Images className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Carousels</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('pdf')}
-            className={`pb-3 px-3 text-xs font-semibold border-b-2 transition flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'pdf'
-                ? 'border-amber-600 text-amber-800'
-                : 'border-transparent text-stone-500 hover:text-stone-900'
-            }`}
-          >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>LinkedIn PDF Carousel (In-Feed Flip)</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'text'}
+              onClick={() => setActiveTab('text')}
+              className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition ${
+                activeTab === 'text'
+                  ? 'bg-white text-stone-900 shadow-sm border border-stone-300'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Text</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('x')}
-            className={`pb-3 px-3 text-xs font-semibold border-b-2 transition flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'x'
-                ? 'border-stone-900 text-stone-900'
-                : 'border-transparent text-stone-500 hover:text-stone-900'
-            }`}
-          >
-            <span className="font-bold text-sm">𝕏</span>
-            <span>X (Twitter) Thread</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('x-carousel')}
-            className={`pb-3 px-3 text-xs font-semibold border-b-2 transition flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'x-carousel'
-                ? 'border-stone-900 text-stone-900'
-                : 'border-transparent text-stone-500 hover:text-stone-900'
-            }`}
-          >
-            <Images className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>X Image Carousel</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('embed')}
-            className={`pb-3 px-3 text-xs font-semibold border-b-2 transition flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === 'embed'
-                ? 'border-teal-700 text-teal-800'
-                : 'border-transparent text-stone-500 hover:text-stone-900'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Interactive Embed</span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'embeds'}
+              onClick={() => setActiveTab('embeds')}
+              className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition ${
+                activeTab === 'embeds'
+                  ? 'bg-white text-teal-800 shadow-sm border border-teal-200'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Embeds</span>
+            </button>
+          </div>
         </div>
 
         {/* Modal Content */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
-          
-          {/* TAB 1: LINKEDIN TEXT */}
-          {activeTab === 'linkedin' && (
+          {/* ================================================================= */}
+          {/* TAB 1: CAROUSELS (LinkedIn PDF Carousel + X 2-Image PNG Carousel) */}
+          {/* ================================================================= */}
+          {activeTab === 'carousels' && (
             <div className="space-y-4">
-              {linkedInMarkdownFound.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex items-start gap-2.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                  <div className="space-y-1">
-                    <p className="font-bold text-amber-900">
-                      Rich text / Markdown may not render on LinkedIn
-                    </p>
-                    <p className="text-amber-900/90 leading-relaxed">
-                      Detected {linkedInMarkdownFound.join(', ')}. Standard LinkedIn posts only support plain text, so Markdown symbols will appear literally. Use plain text—or switch to the <strong>LinkedIn PDF Carousel</strong> tab.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between bg-[#FCFBF8] p-3.5 rounded-xl border border-stone-200">
-                <div>
-                  <p className="text-xs font-semibold text-stone-900">Include Raw Thought Under &ldquo;See More&rdquo; Fold</p>
-                  <p className="text-[11px] text-stone-500">Readers read polished post, then click &ldquo;...see more&rdquo; to uncover raw notes</p>
-                </div>
-                <input
-                  aria-label="Include raw thought under fold"
-                  type="checkbox"
-                  checked={includeFold}
-                  onChange={(e) => setIncludeFold(e.target.checked)}
-                  className="w-4 h-4 rounded text-teal-700 focus:ring-teal-600 bg-white border-stone-300 cursor-pointer"
-                />
-              </div>
-
-              <div className="relative">
-                <textarea
-                  aria-label="LinkedIn formatted text"
-                  readOnly
-                  value={linkedInText}
-                  rows={9}
-                  className="w-full text-xs font-mono bg-[#FCFBF8] border border-stone-200 rounded-xl p-3.5 text-stone-800 focus:outline-none"
-                />
+              {/* Sub-switcher: LinkedIn PDF vs X 2-Image */}
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#FCFBF8] border border-stone-200">
                 <button
                   type="button"
-                  onClick={() => copyToClipboard(linkedInText, 'linkedin-text', 'linkedin-text', includeFold ? 'LinkedIn Text (With Fold)' : 'LinkedIn Text')}
-                  className="absolute top-3 right-3 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shadow-sm transition"
+                  onClick={() => setCarouselPlatform('linkedin')}
+                  className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition ${
+                    carouselPlatform === 'linkedin'
+                      ? 'bg-amber-500 text-stone-950 font-bold shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
                 >
-                  {copiedKey === 'linkedin-text' ? (
-                    <>
-                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Copied!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Copy Text</span>
-                    </>
-                  )}
+                  <span className="w-4 h-4 rounded bg-linkedin-blue text-white font-bold text-[9px] flex items-center justify-center">
+                    in
+                  </span>
+                  <span>LinkedIn PDF Carousel</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCarouselPlatform('x')}
+                  className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition ${
+                    carouselPlatform === 'x'
+                      ? 'bg-stone-900 text-white font-bold shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  <span className="font-bold">𝕏</span>
+                  <span>X 2-Image Carousel</span>
                 </button>
               </div>
 
-              <p className="text-xs text-stone-600 flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-teal-700" aria-hidden="true" />
-                Ready to paste into LinkedIn&apos;s &ldquo;Start a post&rdquo; modal.
-              </p>
-            </div>
-          )}
+              {carouselPlatform === 'linkedin' ? (
+                <div className="space-y-4">
+                  <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs leading-relaxed space-y-1">
+                    <p className="font-bold text-amber-900 flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-amber-700" aria-hidden="true" />
+                      LinkedIn Document Carousel (4:5 PDF):
+                    </p>
+                    <p className="text-amber-900">
+                      Upload this PDF via LinkedIn&apos;s <strong>Document</strong> button in &ldquo;Start a post&rdquo;. Readers flip directly inside the feed between your polished post and your unfiltered human thinking.
+                    </p>
+                  </div>
 
-          {/* TAB 2: LINKEDIN PDF CAROUSEL (IN-FEED TOGGLE WITH LIVE PREVIEW) */}
-          {activeTab === 'pdf' && (
-            <div className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs leading-relaxed space-y-1.5">
-                <p className="font-bold text-amber-900 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-amber-700" aria-hidden="true" />
-                  How the In-Feed Carousel Works:
-                </p>
-                <p className="text-amber-900">
-                  Upload this PDF via LinkedIn&apos;s <strong>Document</strong> button in &ldquo;Start a post&rdquo;. Readers flip directly inside the feed between your polished takeaway and your unfiltered human draft.
-                </p>
-              </div>
+                  {/* LIVE PDF CAROUSEL PREVIEW */}
+                  <div className="rounded-2xl border border-stone-200 bg-[#F4F1EA] p-3.5 sm:p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {previewSlides.map((slide, idx) => (
+                          <button
+                            key={slide.pageNumber}
+                            type="button"
+                            onClick={() => setActiveSlideIndex(idx)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border ${
+                              activeSlideIndex === idx
+                                ? slide.kind === 'polished'
+                                  ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+                                  : 'bg-amber-700 text-white border-amber-700 shadow-sm'
+                                : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
+                            }`}
+                          >
+                            {slide.pageNumber}. {slide.label}
+                          </button>
+                        ))}
+                      </div>
+                      <span className="text-[11px] font-mono text-stone-500">
+                        4:5 • 1080×1350 • {previewSlides.length || 2} slides
+                      </span>
+                    </div>
 
-              {/* LIVE CAROUSEL PREVIEW */}
-              <div className="rounded-2xl border border-stone-200 bg-[#F4F1EA] p-3.5 sm:p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {previewSlides.map((slide, idx) => (
+                    {previewLoading ? (
+                      <div className="aspect-[4/5] max-w-[340px] mx-auto rounded-xl bg-white border border-stone-200 flex flex-col items-center justify-center gap-2 text-xs text-stone-500">
+                        <Loader2 className="w-6 h-6 animate-spin text-teal-700" aria-hidden="true" />
+                        <span>Rendering slide preview...</span>
+                      </div>
+                    ) : previewError ? (
+                      <div className="p-6 text-center text-xs text-red-700 bg-red-50 rounded-xl border border-red-200">
+                        {previewError}
+                      </div>
+                    ) : previewSlides.length > 0 ? (
+                      <div className="relative flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveSlideIndex((prev) =>
+                              prev === 0 ? previewSlides.length - 1 : prev - 1
+                            )
+                          }
+                          aria-label="Previous carousel slide"
+                          className="h-9 w-9 rounded-full bg-white border border-stone-300 shadow-sm text-stone-700 hover:text-stone-950 hover:bg-stone-50 inline-flex items-center justify-center shrink-0 transition"
+                        >
+                          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                        </button>
+
+                        <div className="w-full max-w-[330px] sm:max-w-[360px] rounded-xl overflow-hidden border border-stone-300 shadow-lg bg-white">
+                          <img
+                            src={previewSlides[activeSlideIndex]?.dataUrl}
+                            alt={`Carousel Slide ${activeSlideIndex + 1}: ${previewSlides[activeSlideIndex]?.label}`}
+                            className="w-full h-auto block"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveSlideIndex((prev) =>
+                              prev === previewSlides.length - 1 ? 0 : prev + 1
+                            )
+                          }
+                          aria-label="Next carousel slide"
+                          className="h-9 w-9 rounded-full bg-white border border-stone-300 shadow-sm text-stone-700 hover:text-stone-950 hover:bg-stone-50 inline-flex items-center justify-center shrink-0 transition"
+                        >
+                          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ) : null}
+
+                    {/* Download CTA */}
+                    <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-2.5 border-t border-stone-200/80">
+                      <p className="text-[11px] text-stone-600">
+                        Exact WYSIWYG preview of the PDF slides that will be downloaded.
+                      </p>
                       <button
-                        key={slide.pageNumber}
                         type="button"
-                        onClick={() => setActiveSlideIndex(idx)}
+                        onClick={handleDownloadPdf}
+                        disabled={isGeneratingPdf || previewLoading}
+                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs sm:text-sm shadow-sm transition disabled:opacity-50 shrink-0"
+                      >
+                        <Download className="w-4 h-4" aria-hidden="true" />
+                        <span>{isGeneratingPdf ? 'Generating PDF...' : 'Download Carousel PDF'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                /* X 2-IMAGE CAROUSEL SUB-TAB */
+                <div className="space-y-4">
+                  <div className="p-3.5 rounded-xl bg-stone-100 border border-stone-300 text-stone-800 text-xs leading-relaxed space-y-1">
+                    <p className="font-bold text-stone-950 flex items-center gap-1.5">
+                      <Images className="w-4 h-4 text-stone-900" aria-hidden="true" />
+                      2-Image Carousel on X (Twitter):
+                    </p>
+                    <p className="text-stone-700">
+                      Attach <strong>2 PNG images</strong> to display them side-by-side (~7:8 each) in the feed with a full-screen horizontal swipe carousel when tapped. Text auto-scales cleanly into <strong>2 slides</strong>: Polished + Original Human Thinking.
+                    </p>
+                  </div>
+
+                  {/* Aspect Ratio & Preview Mode Controls */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FCFBF8] p-2.5 rounded-xl border border-stone-200">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] font-semibold text-stone-500 px-1">Ratio:</span>
+                      <button
+                        type="button"
+                        onClick={() => setXAspect('4:5')}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border ${
-                          activeSlideIndex === idx
-                            ? slide.kind === 'polished'
-                              ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
-                              : 'bg-amber-700 text-white border-amber-700 shadow-sm'
+                          xAspect === '4:5'
+                            ? 'bg-stone-900 text-white border-stone-900'
                             : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
                         }`}
                       >
-                        {slide.pageNumber}. {slide.label}
+                        4:5 Portrait (Recommended)
                       </button>
-                    ))}
-                  </div>
-                  <span className="text-[11px] font-mono text-stone-500">
-                    4:5 • 1080×1350 • {previewSlides.length || 2} slides
-                  </span>
-                </div>
-
-                {previewLoading ? (
-                  <div className="aspect-[4/5] max-w-[340px] mx-auto rounded-xl bg-white border border-stone-200 flex flex-col items-center justify-center gap-2 text-xs text-stone-500">
-                    <Loader2 className="w-6 h-6 animate-spin text-teal-700" aria-hidden="true" />
-                    <span>Rendering slide preview...</span>
-                  </div>
-                ) : previewError ? (
-                  <div className="p-6 text-center text-xs text-red-700 bg-red-50 rounded-xl border border-red-200">
-                    {previewError}
-                  </div>
-                ) : previewSlides.length > 0 ? (
-                  <div className="relative flex items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveSlideIndex((prev) =>
-                          prev === 0 ? previewSlides.length - 1 : prev - 1
-                        )
-                      }
-                      aria-label="Previous carousel slide"
-                      className="h-9 w-9 rounded-full bg-white border border-stone-300 shadow-sm text-stone-700 hover:text-stone-950 hover:bg-stone-50 inline-flex items-center justify-center shrink-0 transition"
-                    >
-                      <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-                    </button>
-
-                    <div className="w-full max-w-[330px] sm:max-w-[360px] rounded-xl overflow-hidden border border-stone-300 shadow-lg bg-white">
-                      <img
-                        src={previewSlides[activeSlideIndex]?.dataUrl}
-                        alt={`Carousel Slide ${activeSlideIndex + 1}: ${previewSlides[activeSlideIndex]?.label}`}
-                        className="w-full h-auto block"
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveSlideIndex((prev) =>
-                          prev === previewSlides.length - 1 ? 0 : prev + 1
-                        )
-                      }
-                      aria-label="Next carousel slide"
-                      className="h-9 w-9 rounded-full bg-white border border-stone-300 shadow-sm text-stone-700 hover:text-stone-950 hover:bg-stone-50 inline-flex items-center justify-center shrink-0 transition"
-                    >
-                      <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : null}
-
-                {/* Download CTA */}
-                <div className="pt-1 flex flex-col sm:flex-row items-center justify-between gap-2.5 border-t border-stone-200/80">
-                  <p className="text-[11px] text-stone-600">
-                    Exact WYSIWYG preview of the PDF slides that will be downloaded.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleDownloadPdf}
-                    disabled={isGeneratingPdf || previewLoading}
-                    className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs sm:text-sm shadow-sm transition disabled:opacity-50 shrink-0"
-                  >
-                    <Download className="w-4 h-4" aria-hidden="true" />
-                    <span>{isGeneratingPdf ? 'Generating PDF...' : 'Download Carousel PDF'}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 3: X (TWITTER) THREAD */}
-          {activeTab === 'x' && (
-            <div className="space-y-4">
-              {xMarkdownFound.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex items-start gap-2.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                  <div className="space-y-1">
-                    <p className="font-bold text-amber-900">
-                      Rich text / Markdown may not render on X
-                    </p>
-                    <p className="text-amber-900/90 leading-relaxed">
-                      Detected {xMarkdownFound.join(', ')}. Standard X posts display plain text only, so Markdown markers (`**`, `#`, `[text](url)`, etc.) will show up as raw characters.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Tweet 1 */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-teal-800">Tweet 1: Polished Hook</span>
-                  <span className="text-stone-500 font-mono">{xThread.tweet1.length}/280</span>
-                </div>
-                <div className="relative">
-                  <textarea
-                    aria-label="Tweet 1 polished hook"
-                    readOnly
-                    value={xThread.tweet1}
-                    rows={3}
-                    className="w-full text-xs font-mono bg-[#FCFBF8] border border-stone-200 rounded-xl p-3 text-stone-800 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(xThread.tweet1, 'tweet-1', 'x-thread', 'X (Twitter) Thread')}
-                    className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs transition"
-                    title="Copy Tweet 1"
-                  >
-                    {copiedKey === 'tweet-1' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Reply Tweet */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-amber-800">Tweet 2: Raw Brainstorm Reply</span>
-                  <span className="text-stone-500 font-mono">{xThread.reply.length}/280</span>
-                </div>
-                <div className="relative">
-                  <textarea
-                    aria-label="Tweet 2 raw brainstorm reply"
-                    readOnly
-                    value={xThread.reply}
-                    rows={3}
-                    className="w-full text-xs font-mono bg-[#FCFBF8] border border-stone-200 rounded-xl p-3 text-stone-800 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(xThread.reply, 'tweet-reply', 'x-thread', 'X (Twitter) Thread')}
-                    className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs transition"
-                    title="Copy Tweet Reply"
-                  >
-                    {copiedKey === 'tweet-reply' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-[#FCFBF8] border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <span className="text-stone-600">
-                  Want visual slides on X instead of plain text? Attach the 2 PNG slides (Polished + Raw) to your tweet.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('x-carousel')}
-                  className="px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold inline-flex items-center gap-1.5 shrink-0 self-start sm:self-auto transition"
-                >
-                  <Images className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Open 2-Image Carousel</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 4: X 2-IMAGE CAROUSEL */}
-          {activeTab === 'x-carousel' && (
-            <div className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-stone-100 border border-stone-300 text-stone-800 text-xs leading-relaxed space-y-1.5">
-                <p className="font-bold text-stone-950 flex items-center gap-1.5">
-                  <Images className="w-4 h-4 text-stone-900" aria-hidden="true" />
-                  2-Image Carousel on X (Twitter):
-                </p>
-                <p className="text-stone-700">
-                  Attaching <strong>2 PNG images</strong> to an X post displays them side-by-side (~7:8 each, matching 4:5 with minimal cropping) in the feed and opens a <strong>full-screen horizontal swipe carousel</strong> when tapped. Long text automatically scales to fit cleanly into <strong>2 slides</strong>: Polished + Raw Human Thinking.
-                </p>
-              </div>
-
-              {/* Aspect Ratio & Preview Mode Controls */}
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FCFBF8] p-2.5 rounded-xl border border-stone-200">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] font-semibold text-stone-500 px-1">Ratio:</span>
-                  <button
-                    type="button"
-                    onClick={() => setXAspect('4:5')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border ${
-                      xAspect === '4:5'
-                        ? 'bg-stone-900 text-white border-stone-900'
-                        : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
-                    }`}
-                  >
-                    4:5 Portrait (Recommended)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setXAspect('1:1')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border ${
-                      xAspect === '1:1'
-                        ? 'bg-stone-900 text-white border-stone-900'
-                        : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
-                    }`}
-                  >
-                    1:1 Square (1080×1080)
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-1 bg-stone-100 p-0.5 rounded-lg border border-stone-200">
-                  <button
-                    type="button"
-                    onClick={() => setXPreviewMode('swipe')}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 transition ${
-                      xPreviewMode === 'swipe'
-                        ? 'bg-white text-stone-900 shadow-sm'
-                        : 'text-stone-600 hover:text-stone-900'
-                    }`}
-                  >
-                    <Smartphone className="w-3 h-3" aria-hidden="true" />
-                    <span>Swipe Viewer</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setXPreviewMode('grid')}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 transition ${
-                      xPreviewMode === 'grid'
-                        ? 'bg-white text-stone-900 shadow-sm'
-                        : 'text-stone-600 hover:text-stone-900'
-                    }`}
-                  >
-                    <LayoutGrid className="w-3 h-3" aria-hidden="true" />
-                    <span>2-Image Feed Grid</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* LIVE PREVIEW STAGE */}
-              <div className="rounded-2xl border border-stone-200 bg-[#F4F1EA] p-3.5 sm:p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {previewSlides.map((slide, idx) => (
                       <button
-                        key={slide.pageNumber}
                         type="button"
-                        onClick={() => {
-                          setActiveSlideIndex(idx);
-                          setXPreviewMode('swipe');
-                        }}
+                        onClick={() => setXAspect('1:1')}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border ${
-                          activeSlideIndex === idx && xPreviewMode === 'swipe'
-                            ? slide.kind === 'polished'
-                              ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
-                              : 'bg-amber-700 text-white border-amber-700 shadow-sm'
+                          xAspect === '1:1'
+                            ? 'bg-stone-900 text-white border-stone-900'
                             : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
                         }`}
                       >
-                        {slide.pageNumber}. {slide.label}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="text-[11px] font-mono text-stone-500">
-                    {xAspect} • {xAspect === '1:1' ? '1080×1080' : '1080×1350'} • 2 PNGs
-                  </span>
-                </div>
-
-                {previewLoading ? (
-                  <div
-                    className={`${
-                      xAspect === '1:1' ? 'aspect-square' : 'aspect-[4/5]'
-                    } max-w-[340px] mx-auto rounded-xl bg-white border border-stone-200 flex flex-col items-center justify-center gap-2 text-xs text-stone-500`}
-                  >
-                    <Loader2 className="w-6 h-6 animate-spin text-stone-900" aria-hidden="true" />
-                    <span>Rendering 2 PNG slides...</span>
-                  </div>
-                ) : previewError ? (
-                  <div className="p-6 text-center text-xs text-red-700 bg-red-50 rounded-xl border border-red-200">
-                    {previewError}
-                  </div>
-                ) : previewSlides.length > 0 ? (
-                  xPreviewMode === 'swipe' ? (
-                    <div className="relative flex items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActiveSlideIndex((prev) =>
-                            prev === 0 ? previewSlides.length - 1 : prev - 1
-                          )
-                        }
-                        aria-label="Previous X carousel slide"
-                        className="h-9 w-9 rounded-full bg-white border border-stone-300 shadow-sm text-stone-700 hover:text-stone-950 hover:bg-stone-50 inline-flex items-center justify-center shrink-0 transition"
-                      >
-                        <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-                      </button>
-
-                      <div className="w-full max-w-[330px] sm:max-w-[360px] rounded-xl overflow-hidden border border-stone-300 shadow-lg bg-white">
-                        <img
-                          src={previewSlides[activeSlideIndex]?.dataUrl}
-                          alt={`X Carousel Slide ${activeSlideIndex + 1}: ${previewSlides[activeSlideIndex]?.label}`}
-                          className="w-full h-auto block"
-                        />
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActiveSlideIndex((prev) =>
-                            prev === previewSlides.length - 1 ? 0 : prev + 1
-                          )
-                        }
-                        aria-label="Next X carousel slide"
-                        className="h-9 w-9 rounded-full bg-white border border-stone-300 shadow-sm text-stone-700 hover:text-stone-950 hover:bg-stone-50 inline-flex items-center justify-center shrink-0 transition"
-                      >
-                        <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                        1:1 Square (1080×1080)
                       </button>
                     </div>
-                  ) : (
-                    /* X 2-Image Side-by-Side Feed Preview */
-                    <div className="max-w-[460px] mx-auto bg-black rounded-2xl p-3 border border-slate-800 space-y-2">
-                      <div className="flex items-center justify-between text-[11px] text-slate-400 px-1">
-                        <span>2-Image Side-by-Side Feed Preview (~7:8 slots)</span>
-                        <span>Click either to inspect</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-0.5 rounded-xl overflow-hidden border border-slate-800">
-                        {previewSlides.slice(0, 2).map((slide, idx) => (
+
+                    <div className="flex items-center gap-1 bg-stone-100 p-0.5 rounded-lg border border-stone-200">
+                      <button
+                        type="button"
+                        onClick={() => setXPreviewMode('swipe')}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 transition ${
+                          xPreviewMode === 'swipe'
+                            ? 'bg-white text-stone-900 shadow-sm'
+                            : 'text-stone-600 hover:text-stone-900'
+                        }`}
+                      >
+                        <Smartphone className="w-3 h-3" aria-hidden="true" />
+                        <span>Swipe Viewer</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setXPreviewMode('grid')}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 transition ${
+                          xPreviewMode === 'grid'
+                            ? 'bg-white text-stone-900 shadow-sm'
+                            : 'text-stone-600 hover:text-stone-900'
+                        }`}
+                      >
+                        <LayoutGrid className="w-3 h-3" aria-hidden="true" />
+                        <span>2-Image Feed Grid</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* LIVE PREVIEW STAGE */}
+                  <div className="rounded-2xl border border-stone-200 bg-[#F4F1EA] p-3.5 sm:p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {previewSlides.map((slide, idx) => (
                           <button
                             key={slide.pageNumber}
                             type="button"
@@ -686,44 +479,341 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                               setActiveSlideIndex(idx);
                               setXPreviewMode('swipe');
                             }}
-                            className="aspect-[7/8] overflow-hidden bg-stone-100 block"
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border ${
+                              activeSlideIndex === idx && xPreviewMode === 'swipe'
+                                ? slide.kind === 'polished'
+                                  ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+                                  : 'bg-amber-700 text-white border-amber-700 shadow-sm'
+                                : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
+                            }`}
                           >
-                            <img src={slide.dataUrl} alt={slide.label} className="w-full h-full object-cover" />
+                            {slide.pageNumber}. {slide.label}
                           </button>
                         ))}
                       </div>
+                      <span className="text-[11px] font-mono text-stone-500">
+                        {xAspect} • {xAspect === '1:1' ? '1080×1080' : '1080×1350'} • 2 PNGs
+                      </span>
                     </div>
-                  )
-                ) : null}
 
-                {/* Download CTAs */}
-                <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-2.5 border-t border-stone-200/80">
-                  <button
-                    type="button"
-                    onClick={handleDownloadSingleXSlide}
-                    disabled={previewLoading || previewSlides.length === 0}
-                    className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-stone-300 hover:bg-stone-100 text-stone-800 font-semibold text-xs transition disabled:opacity-50"
-                  >
-                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Download Slide {activeSlideIndex + 1} (.png)</span>
-                  </button>
+                    {previewLoading ? (
+                      <div
+                        className={`${
+                          xAspect === '1:1' ? 'aspect-square' : 'aspect-[4/5]'
+                        } max-w-[340px] mx-auto rounded-xl bg-white border border-stone-200 flex flex-col items-center justify-center gap-2 text-xs text-stone-500`}
+                      >
+                        <Loader2 className="w-6 h-6 animate-spin text-stone-900" aria-hidden="true" />
+                        <span>Rendering 2 PNG slides...</span>
+                      </div>
+                    ) : previewError ? (
+                      <div className="p-6 text-center text-xs text-red-700 bg-red-50 rounded-xl border border-red-200">
+                        {previewError}
+                      </div>
+                    ) : previewSlides.length > 0 ? (
+                      xPreviewMode === 'swipe' ? (
+                        <div className="relative flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveSlideIndex((prev) =>
+                                prev === 0 ? previewSlides.length - 1 : prev - 1
+                              )
+                            }
+                            aria-label="Previous X carousel slide"
+                            className="h-9 w-9 rounded-full bg-white border border-stone-300 shadow-sm text-stone-700 hover:text-stone-950 hover:bg-stone-50 inline-flex items-center justify-center shrink-0 transition"
+                          >
+                            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                          </button>
 
-                  <button
-                    type="button"
-                    onClick={handleDownloadXZip}
-                    disabled={isGeneratingZip || previewLoading || previewSlides.length === 0}
-                    className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs sm:text-sm shadow-sm transition disabled:opacity-50 shrink-0"
-                  >
-                    <Download className="w-4 h-4" aria-hidden="true" />
-                    <span>{isGeneratingZip ? 'Bundling 2 PNGs...' : 'Download Both PNGs (.zip)'}</span>
-                  </button>
+                          <div className="w-full max-w-[330px] sm:max-w-[360px] rounded-xl overflow-hidden border border-stone-300 shadow-lg bg-white">
+                            <img
+                              src={previewSlides[activeSlideIndex]?.dataUrl}
+                              alt={`X Carousel Slide ${activeSlideIndex + 1}: ${previewSlides[activeSlideIndex]?.label}`}
+                              className="w-full h-auto block"
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveSlideIndex((prev) =>
+                                prev === previewSlides.length - 1 ? 0 : prev + 1
+                              )
+                            }
+                            aria-label="Next X carousel slide"
+                            className="h-9 w-9 rounded-full bg-white border border-stone-300 shadow-sm text-stone-700 hover:text-stone-950 hover:bg-stone-50 inline-flex items-center justify-center shrink-0 transition"
+                          >
+                            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : (
+                        /* X 2-Image Side-by-Side Feed Preview */
+                        <div className="max-w-[460px] mx-auto bg-black rounded-2xl p-3 border border-slate-800 space-y-2">
+                          <div className="flex items-center justify-between text-[11px] text-slate-400 px-1">
+                            <span>2-Image Side-by-Side Feed Preview (~7:8 slots)</span>
+                            <span>Click either to inspect</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-0.5 rounded-xl overflow-hidden border border-slate-800">
+                            {previewSlides.slice(0, 2).map((slide, idx) => (
+                              <button
+                                key={slide.pageNumber}
+                                type="button"
+                                onClick={() => {
+                                  setActiveSlideIndex(idx);
+                                  setXPreviewMode('swipe');
+                                }}
+                                className="aspect-[7/8] overflow-hidden bg-stone-100 block"
+                              >
+                                <img src={slide.dataUrl} alt={slide.label} className="w-full h-full object-cover" />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )
+                    ) : null}
+
+                    {/* Download CTAs */}
+                    <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-2.5 border-t border-stone-200/80">
+                      <button
+                        type="button"
+                        onClick={handleDownloadSingleXSlide}
+                        disabled={previewLoading || previewSlides.length === 0}
+                        className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-stone-300 hover:bg-stone-100 text-stone-800 font-semibold text-xs transition disabled:opacity-50"
+                      >
+                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Download Slide {activeSlideIndex + 1} (.png)</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleDownloadXZip}
+                        disabled={isGeneratingZip || previewLoading || previewSlides.length === 0}
+                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs sm:text-sm shadow-sm transition disabled:opacity-50 shrink-0"
+                      >
+                        <Download className="w-4 h-4" aria-hidden="true" />
+                        <span>{isGeneratingZip ? 'Bundling 2 PNGs...' : 'Download Both PNGs (.zip)'}</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
 
-          {/* TAB 4: INTERACTIVE EMBED & PUBLIC SHARE LINK */}
-          {activeTab === 'embed' && (
+          {/* ================================================================= */}
+          {/* TAB 2: TEXT (LinkedIn Fold Post + X 2-Tweet Thread)               */}
+          {/* ================================================================= */}
+          {activeTab === 'text' && (
+            <div className="space-y-4">
+              {/* Sub-switcher: LinkedIn Text vs X Thread */}
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#FCFBF8] border border-stone-200">
+                <button
+                  type="button"
+                  onClick={() => setTextPlatform('linkedin')}
+                  className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition ${
+                    textPlatform === 'linkedin'
+                      ? 'bg-linkedin-blue text-white font-bold shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  <span className="font-bold">in</span>
+                  <span>LinkedIn Text</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTextPlatform('x')}
+                  className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition ${
+                    textPlatform === 'x'
+                      ? 'bg-stone-900 text-white font-bold shadow-sm'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  <span className="font-bold">𝕏</span>
+                  <span>X (Twitter) Thread</span>
+                </button>
+              </div>
+
+              {textPlatform === 'linkedin' ? (
+                <div className="space-y-4">
+                  {linkedInMarkdownFound.length > 0 && (
+                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex items-start gap-2.5">
+                      <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="space-y-1">
+                        <p className="font-bold text-amber-900">
+                          Rich text / Markdown may not render on LinkedIn
+                        </p>
+                        <p className="text-amber-900/90 leading-relaxed">
+                          Detected {linkedInMarkdownFound.join(', ')}. Standard LinkedIn posts only support plain text, so Markdown symbols will appear literally. Use plain text—or switch to the{' '}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('carousels');
+                              setCarouselPlatform('linkedin');
+                            }}
+                            className="font-bold underline hover:text-amber-950"
+                          >
+                            Carousels
+                          </button>{' '}
+                          tab.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between bg-[#FCFBF8] p-3.5 rounded-xl border border-stone-200">
+                    <div>
+                      <p className="text-xs font-semibold text-stone-900">Include Raw Thought Under &ldquo;See More&rdquo; Fold</p>
+                      <p className="text-[11px] text-stone-500">Readers read polished post, then click &ldquo;...see more&rdquo; to uncover raw notes</p>
+                    </div>
+                    <input
+                      aria-label="Include raw thought under fold"
+                      type="checkbox"
+                      checked={includeFold}
+                      onChange={(e) => setIncludeFold(e.target.checked)}
+                      className="w-4 h-4 rounded text-teal-700 focus:ring-teal-600 bg-white border-stone-300 cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="relative">
+                    <textarea
+                      aria-label="LinkedIn formatted text"
+                      readOnly
+                      value={linkedInText}
+                      rows={9}
+                      className="w-full text-xs font-mono bg-[#FCFBF8] border border-stone-200 rounded-xl p-3.5 text-stone-800 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyToClipboard(
+                          linkedInText,
+                          'linkedin-text',
+                          'linkedin-text',
+                          includeFold ? 'LinkedIn Text (With Fold)' : 'LinkedIn Text'
+                        )
+                      }
+                      className="absolute top-3 right-3 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold shadow-sm transition"
+                    >
+                      {copiedKey === 'linkedin-text' ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Copied!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Copy Text</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <p className="text-xs text-stone-600 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-teal-700" aria-hidden="true" />
+                    Ready to paste into LinkedIn&apos;s &ldquo;Start a post&rdquo; modal.
+                  </p>
+                </div>
+              ) : (
+                /* X (TWITTER) THREAD SUB-TAB */
+                <div className="space-y-4">
+                  {xMarkdownFound.length > 0 && (
+                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex items-start gap-2.5">
+                      <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="space-y-1">
+                        <p className="font-bold text-amber-900">
+                          Rich text / Markdown may not render on X
+                        </p>
+                        <p className="text-amber-900/90 leading-relaxed">
+                          Detected {xMarkdownFound.join(', ')}. Standard X posts display plain text only, so Markdown markers (`**`, `#`, `[text](url)`, etc.) will show up as raw characters.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Tweet 1 */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-teal-800">Tweet 1: Polished Hook</span>
+                      <span className="text-stone-500 font-mono">{xThread.tweet1.length}/280</span>
+                    </div>
+                    <div className="relative">
+                      <textarea
+                        aria-label="Tweet 1 polished hook"
+                        readOnly
+                        value={xThread.tweet1}
+                        rows={3}
+                        className="w-full text-xs font-mono bg-[#FCFBF8] border border-stone-200 rounded-xl p-3 text-stone-800 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(xThread.tweet1, 'tweet-1', 'x-thread', 'X (Twitter) Thread')}
+                        className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs transition"
+                        title="Copy Tweet 1"
+                      >
+                        {copiedKey === 'tweet-1' ? (
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Reply Tweet */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-amber-800">Tweet 2: Raw Brainstorm Reply</span>
+                      <span className="text-stone-500 font-mono">{xThread.reply.length}/280</span>
+                    </div>
+                    <div className="relative">
+                      <textarea
+                        aria-label="Tweet 2 raw brainstorm reply"
+                        readOnly
+                        value={xThread.reply}
+                        rows={3}
+                        className="w-full text-xs font-mono bg-[#FCFBF8] border border-stone-200 rounded-xl p-3 text-stone-800 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(xThread.reply, 'tweet-reply', 'x-thread', 'X (Twitter) Thread')}
+                        className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs transition"
+                        title="Copy Tweet Reply"
+                      >
+                        {copiedKey === 'tweet-reply' ? (
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-[#FCFBF8] border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <span className="text-stone-600">
+                      Want visual slides on X instead of plain text? Attach the 2 PNG slides (Polished + Raw) to your tweet.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('carousels');
+                        setCarouselPlatform('x');
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold inline-flex items-center gap-1.5 shrink-0 self-start sm:self-auto transition"
+                    >
+                      <Images className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Open 2-Image Carousel</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================================================================= */}
+          {/* TAB 3: EMBEDS & PUBLIC SHARE LINKS                                */}
+          {/* ================================================================= */}
+          {activeTab === 'embeds' && (
             <div className="space-y-4">
               {/* Public GitHub Share Link Box */}
               <div className="p-4 rounded-xl bg-teal-50 border border-teal-200 space-y-2.5">
@@ -752,7 +842,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       }}
                       className="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1 shrink-0"
                     >
-                      {copiedKey === 'public-share-url' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
+                      {copiedKey === 'public-share-url' ? (
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
                       <span>{copiedKey === 'public-share-url' ? 'Copied!' : 'Copy'}</span>
                     </button>
                   </div>
@@ -809,7 +903,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>
             </div>
           )}
-
         </div>
 
         {/* Modal Footer */}
@@ -822,7 +915,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             Close
           </button>
         </div>
-
       </div>
     </div>
   );
